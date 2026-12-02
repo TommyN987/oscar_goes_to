@@ -132,6 +132,11 @@ Tommy accepted one more on the same day, before plan item P3.2 was built:
 - **3.4.2** defines production configuration as Cloud Run's `K_SERVICE` variable being set.
   The platform sets it on every revision, so no deploy can leave it out.
 
+Tommy accepted one more on 2026-12-02, before plan item P3.4 was built:
+
+- **6.4.1** is done when every 4xx and 5xx response references the error shape; it had said every non-2xx one.
+  Both sign-in operations answer 303, which is a redirect, not an error.
+
 ## Open, outside the spec
 
 - **Domain:** Tommy buys it by 7 January 2027 (rule 2.6.4). Name and registrar are undecided.

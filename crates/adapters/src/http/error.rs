@@ -26,6 +26,10 @@ pub enum ErrorCode {
     InvalidBody,
     /// The path is an operation's, but the method is not.
     MethodNotAllowed,
+    /// The identity provider has not verified the account's email (spec rule 1.6.1).
+    UnverifiedEmail,
+    /// The server has no Google client configured, so nobody can sign in with Google.
+    SignInUnavailable,
 }
 
 impl ErrorCode {
@@ -40,6 +44,8 @@ impl ErrorCode {
             Self::JsonRequired => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::InvalidBody => StatusCode::BAD_REQUEST,
             Self::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
+            Self::UnverifiedEmail => StatusCode::FORBIDDEN,
+            Self::SignInUnavailable => StatusCode::SERVICE_UNAVAILABLE,
         }
     }
 }
@@ -62,6 +68,18 @@ impl ApiError {
     pub fn payload_too_large() -> Self {
         Self::new(ErrorCode::PayloadTooLarge, "The request body is too large.")
     }
+
+    pub fn sign_in_unavailable() -> Self {
+        Self::new(
+            ErrorCode::SignInUnavailable,
+            "Sign-in with Google is not set up on this server.",
+        )
+    }
+
+    /// The failure is the server's own, and has been logged where it happened.
+    pub fn internal() -> Self {
+        Self::new(ErrorCode::Internal, SERVER_FAILED)
+    }
 }
 
 impl IntoResponse for ApiError {
@@ -80,7 +98,7 @@ impl From<NotSignedIn> for ApiError {
 }
 
 /// The storage adapter has logged the cause; the client learns only that the failure is not its own.
-/// A pool timeout is a storage failure too, so it answers 500; only readiness answers 503 (plan decision D25).
+/// A pool timeout is a storage failure too, so it answers 500; of the storage failures, only readiness answers 503 (plan decision D25).
 impl From<StorageError> for ApiError {
     fn from(_: StorageError) -> Self {
         Self::new(ErrorCode::Internal, SERVER_FAILED)
@@ -90,6 +108,10 @@ impl From<StorageError> for ApiError {
 impl From<SignInError> for ApiError {
     fn from(error: SignInError) -> Self {
         match error {
+            SignInError::UnverifiedEmail(_) => Self::new(
+                ErrorCode::UnverifiedEmail,
+                "Google has not verified this email address.",
+            ),
             // The use case has logged the cause.
             SignInError::NoToken(_) => Self::new(ErrorCode::Internal, SERVER_FAILED),
             SignInError::Storage(failure) => failure.into(),

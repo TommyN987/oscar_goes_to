@@ -1,5 +1,6 @@
 //! Every test of the adapters crate that needs more than one module: the router, the binary as a process,
-//! the schema and the session use cases. One binary, so that its helpers are written once, in `support`.
+//! the schema, the session use cases, and sign-in with Google against an issuer in the process.
+//! One binary, so that its helpers are written once, in `support`.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -8,6 +9,7 @@
 
 #[cfg(feature = "fake-identity")]
 mod fake_sign_in;
+mod google_sign_in;
 mod http;
 mod openapi_walk;
 mod process;
@@ -17,3 +19,4 @@ mod schema;
 mod session_api;
 mod sessions;
 mod support;
+mod test_issuer;

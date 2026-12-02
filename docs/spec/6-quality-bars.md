@@ -32,7 +32,7 @@ Done when each feature slice cites the bars it meets.
 
 | # | Level | Requirement | Done when | Source |
 |---|---|---|---|---|
-| 6.4.1 | MUST | API errors share one JSON shape with stable codes, declared in OpenAPI | Every non-2xx response in `openapi.json` references that shape | C |
+| 6.4.1 | MUST | API errors share one JSON shape with stable codes, declared in OpenAPI | Every 4xx and 5xx response in `openapi.json` references that shape | C |
 | 6.4.2 | MUST | A failed pick save is shown and the selection reverts | A component test with a failing save shows both | D |
 | 6.4.3 | MUST | A lock refusal turns the ballot read-only with a message | A journey crossing the lock with a fake clock shows it | D |
 | 6.4.4 | MUST | An expired session leads to sign-in and back to the same page | A journey with an expired session ends where it began | C |

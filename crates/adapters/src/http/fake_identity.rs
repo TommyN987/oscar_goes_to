@@ -6,13 +6,13 @@
 use application::session;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use domain::player::{IdentityClaims, VerifiedIdentity};
+use domain::player::IdentityClaims;
 use serde::Deserialize;
 
 use super::ApiState;
+use super::cookies::{SetCookies, presented_token, session_cookie, set_cookies};
 use super::error::ApiError;
 use super::json_body::ApiJson;
-use super::session::{SetCookie, presented_token, session_cookie};
 
 /// Where the route sits under `/api`. `scripts/smoke-image.sh` probes the same path on the release image.
 pub const PATH: &str = "/fake-identity/sign-in";
@@ -25,29 +25,24 @@ pub struct ChosenIdentity {
     name: Option<String>,
 }
 
-#[expect(
-    clippy::expect_used,
-    reason = "the claims built here say the email is verified; plan item P3.4 maps the refusal to an API error instead"
-)]
 pub async fn sign_in(
     State(state): State<ApiState>,
     headers: HeaderMap,
     ApiJson(chosen): ApiJson<ChosenIdentity>,
-) -> Result<(StatusCode, SetCookie), ApiError> {
-    let identity = VerifiedIdentity::from_claims(IdentityClaims {
+) -> Result<(StatusCode, SetCookies<1>), ApiError> {
+    let claims = IdentityClaims {
         subject: chosen.subject,
         email: chosen.email,
         email_verified: true,
         name: chosen.name,
-    })
-    .expect("the claims say the email is verified");
+    };
 
     let token = session::sign_in(
-        &identity,
+        claims,
         presented_token(&headers).as_ref(),
         &state.storage,
         state.clock.as_ref(),
     )
     .await?;
-    Ok((StatusCode::NO_CONTENT, session_cookie(&token)))
+    Ok((StatusCode::NO_CONTENT, set_cookies([session_cookie(&token)])))
 }

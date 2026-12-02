@@ -64,6 +64,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/session/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start sign-in
+         * @description Sends the browser to Google's consent page, and keeps the attempt's `state`, `nonce` and PKCE verifier
+         *     in a cookie until the callback (spec rule 3.1.1).
+         */
+        get: operations["start_sign_in"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/session/sign-in/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sign-in callback
+         * @description Where Google sends the browser back. Signs the player in if the `state` is the attempt's and the ID token
+         *     passes every check, then ends on the attempt's return path (spec rules 3.1.1, 3.1.2 and 3.1.7).
+         *     Otherwise it ends on the sign-in page, whose `failure` says why (spec rule 3.1.6).
+         */
+        get: operations["sign_in_callback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/session/sign-out": {
         parameters: {
             query?: never;
@@ -101,7 +144,7 @@ export interface components {
          * @description A stable, machine-readable error code. Clients branch on it, so a code is never renamed.
          * @enum {string}
          */
-        ErrorCode: "not_found" | "payload_too_large" | "database_unavailable" | "not_signed_in" | "internal" | "origin_refused" | "json_required" | "invalid_body" | "method_not_allowed";
+        ErrorCode: "not_found" | "payload_too_large" | "database_unavailable" | "not_signed_in" | "internal" | "origin_refused" | "json_required" | "invalid_body" | "method_not_allowed" | "unverified_email" | "sign_in_unavailable";
         Liveness: {
             /** @example ok */
             status: string;
@@ -202,6 +245,90 @@ export interface operations {
             };
             /** @description The server failed. */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    start_sign_in: {
+        parameters: {
+            query?: {
+                /** @description A path on this origin to end on once signed in, such as `/ballot`. Anything else ends on `/`. */
+                return_to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Google's consent page. */
+            303: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The server failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Sign-in with Google is not set up on this server. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    sign_in_callback: {
+        parameters: {
+            query?: {
+                /** @description The code to exchange for an ID token; absent when Google reports an error. */
+                code?: string;
+                /** @description The `state` the attempt sent to Google. */
+                state?: string;
+                /** @description Google's error code, such as `access_denied` when the player cancels consent. */
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The return path once signed in, or `/sign-in?failure=canceled`, `google_error` or `unverified_email`. */
+            303: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The server failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Sign-in with Google is not set up on this server. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -323,6 +323,7 @@ Crate versions must be verified when the workspace is created.
   or the dependency would otherwise point outward.
   The ports are clock, identity provider, results source and storage.
   Round 2 had only the first two clauses; section 13 explains the third.
+  Plan decision D20 later dropped the identity-provider port: no use case calls the provider, and the tests run a real issuer.
 
 **API contract: code-first OpenAPI**
 
@@ -420,7 +421,7 @@ which is the application crate importing sqlx.
 - **No unit-of-work abstraction:** no use case writes two aggregates atomically.
 - **Wire types belong to the adapters:** the domain carries no serialization or OpenAPI annotations.
   The cost is mapping code; the gain is that domain refactors do not change the contract.
-- **Ports:** clock, identity provider, results source, storage.
+- **Ports:** clock, identity provider, results source, storage. Plan decision D20 later dropped the identity-provider port.
 - **Test placement:**
   - Rules: unit and property tests [P] in the domain.
   - Use cases: real Postgres with a fake clock and fake identity.

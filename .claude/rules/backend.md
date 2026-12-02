@@ -13,8 +13,9 @@ paths:
   `scripts/check-architecture.sh` enforces this with an allow-list; adding a dependency to `domain` means editing that list on purpose.
 - `application` holds use cases and ports. It depends on no HTTP or SQL crate.
 - A port exists only where a test needs a fake, a decision was deferred, or the dependency would otherwise point outward.
-  The ports are clock, identity provider, results source and storage.
-  Clock and storage exist; the identity provider arrives with plan item P3.4, the results source with its first caller.
+  The ports are clock, results source and storage. Clock and storage exist; the results source arrives with its first caller.
+  Sign-in has no port (D20): the callback hands the Google adapter's claims to the sign-in use case, and its tests run
+  the in-process issuer of `tests/integration/test_issuer.rs`.
 - Authorization lives in the use cases, through an actor value.
   The HTTP adapter only turns the session cookie into an `Actor`; a request without a live session is `Actor::Anonymous`,
   and the use case refuses it.
@@ -87,6 +88,8 @@ paths:
   its comment then says which part, and names the plan item that closes the rule.
 - Rules are tested in `domain` with unit and property tests, without IO.
 - Use cases are tested against real Postgres with `#[sqlx::test]`, a fake clock and a fake identity. There is no in-memory storage fake.
+- The ID token is checked in `crates/adapters/src/google/id_token.rs` on `ring`, with no OIDC crate (D26).
+  A new check gets a callback test in `tests/integration/google_sign_in.rs` that a token failing only that check is refused.
 - The fake identity adapter sits behind the compile-time feature `fake-identity`, which the release image is built without; CI probes the built image.
   `just check-rust` lints and tests with every feature. A test that signs in through the fake route is gated on the feature: its whole module with `#[cfg(feature = "fake-identity")]` on the `mod` line,
   or the one test and its helpers with `#[cfg(feature = "fake-identity")]`. `just check-rust` also lints without the feature, which finds a helper left ungated.

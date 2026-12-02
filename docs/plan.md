@@ -61,12 +61,14 @@ D22 is Tommy's ruling of 2026-11-21, after the review of P3.2. D23 to D25 were a
 | D17 | A player may hold one session per device: a sign-in ends only the session the browser presented, and sign-out, deletion and removal end them all | Spec rules 3.2.3 and 3.2.5, amended |
 | D18 | Postgres stores and compares, and decides nothing: the application writes every timestamp from the clock port, as it computes the uniqueness key (D13) | This plan, P3.1 |
 | D19 | Production configuration is Cloud Run's `K_SERVICE` being set; a fake-identity build refuses to start under it | Spec rule 3.4.2, amended |
-| D20 | The `IdentityProvider` port arrives with P3.4, which knows the authorization-code exchange. Until then the fake adapter is one feature-gated route that hands chosen claims to the sign-in use case | This plan, P3.2 |
+| D20 | There is no `IdentityProvider` port. The callback calls the Google adapter and hands its claims to the sign-in use case, as the fake route hands chosen ones; no use case calls Google, and the tests run a real issuer in the process, not a fake. Amended at P3.4, which had been meant to bring the port | This plan, P3.2 and P3.4 |
 | D21 | `ADMIN_EMAILS` is optional and unset means no admins; its production secret arrives with P3.10's bootstrap run, before which nobody can hold a session in production | This plan, P3.2 and P3.10 |
 | D22 | A rule is closed only when a test proves its done-condition; a partial proof leaves it open at the item that completes it. For rules 1.6.3 and 3.3.4 at P3.10, Tommy's observation on the deployed app counts as the proof | This plan, "How to read an item"; `.claude/rules/backend.md` |
 | D23 | Every mutation takes a JSON body, `{}` when it has no input, and its refusals come in a fixed order: declared length (413), origin (403), content type (415), session (401), body (400 or 413). A session check before the body is an extractor, `SignedInActor`; the use case still decides | This plan, P3.3; `.claude/rules/backend.md` |
 | D24 | `CANONICAL_ORIGIN` is a required variable. Production's is the service's primary URL until the domain (P7.1); Cloud Run's second URL can read but not mutate | `justfile`, `docs/deploy.md` |
-| D25 | A storage failure answers 500 even when the pool timed out; only readiness answers 503, because it asks whether this instance should get traffic (finding 6.6 of the P3.2 review) | `http/error.rs` |
+| D25 | A storage failure answers 500 even when the pool timed out; of the storage failures, only readiness answers 503, because it asks whether this instance should get traffic (finding 6.6 of the P3.2 review) | `http/error.rs` |
+| D26 | The adapter checks the ID token itself, on `ring`, and calls Google with `reqwest`; both were already in the binary. `openidconnect` was declined: it brings about 15 crates, among them `rsa` 0.9, whose advisory RUSTSEC-2023-0071 is fixed only in 0.10 | `crates/adapters/src/google.rs`, P3.4 |
+| D27 | `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set together or not at all. Unset, both sign-in operations answer 503 `sign_in_unavailable`, so P3.4 deploys before the OAuth client exists; P3.10 sets them | `config.rs`, P3.4 |
 
 ## Open decisions
 
@@ -118,12 +120,12 @@ Needs P2.5 and P1.2.
 | P3.1 | MUST | Identity schema, the first migration | 3.5.1, 2.4.6, 2.3.1 | none | The personal columns equal the rule's list; the migration applies exactly once; stale sqlx metadata fails CI |
 | P3.2 | MUST | Sessions on the fake identity adapter. Operations: who am I, sign out | 3.2.1–3.2.4, 3.4.1, 3.4.2, 2.2.3, 2.3.5 | P3.1 | A session is valid on day 89 and refused on day 91; the release image returns 404 on the fake route; at a fake collector, one request's HTTP, use-case and SQL spans nest in one trace |
 | P3.3 | MUST | Request guards and the OpenAPI walk | 3.2.6, 3.3.2, 4.6.2, 6.4.1 | P3.2; [review of P3.2](reviews/p3.2-sessions.md): 6.1, 6.2, 6.6, 6.8 | One test walks `openapi.json`: 401 without a cookie, every mutation refuses a form post and a foreign-origin post, every error references the shared shape, and no operation falls outside the 4.6.1 list |
-| P3.4 | MUST | Google adapter. Operations: start sign-in, sign-in callback | 3.1.1, 3.1.2, 3.1.4–3.1.7, 2.3.6 | P3.2; current documentation of the OIDC crate; [review of P3.2](reviews/p3.2-sessions.md): 2.4, 6.3, 6.4 | Five token tests, a wrong `state` and three failure paths are refused against an in-process issuer; the release image redirects to Google |
-| P3.5.1 | MUST | Sign-in page, failure messages, self-hosted fonts | 4.5.1, 4.8.1.1–4.8.1.4, 4.8.10.2–4.8.10.4, 6.4.4, 4.7.2 | P3.4, O2; [review of P3.2](reviews/p3.2-sessions.md): 6.7, 7.1 | A signed-out visit to any page ends there, and returns to that page after sign-in |
+| P3.4 | MUST | Google adapter. Operations: start sign-in, sign-in callback | 3.1.1, 3.1.2, 3.1.4, 3.1.7, 2.3.6 | P3.2; Google's discovery document (D26); [review of P3.2](reviews/p3.2-sessions.md): 2.4, 6.3, 6.4 | Five token tests, a wrong `state` and three failure paths are refused against an in-process issuer; the release image redirects to Google |
+| P3.5.1 | MUST | Sign-in page, failure messages, self-hosted fonts | 3.1.6, 4.5.1, 4.8.1.1–4.8.1.4, 4.8.10.2, 4.8.10.4, 6.4.4, 4.7.2 | P3.4, O2; [review of P3.2](reviews/p3.2-sessions.md): 6.7, 7.1 | A signed-out visit to any page ends there, and returns to that page after sign-in |
 | P3.5.2 | MUST | Name step. Operation: set display name | 3.1.3, 1.6.2, 4.5.2, 4.8.2.1–4.8.2.5 | P3.5.1, D7 | A duplicate differing only in case shows "That name is taken. Try another.", and the field keeps the typed value |
 | P3.6 | MUST | End-to-end harness and page registry | 2.3.4, 6.2.1, 6.2.2, 6.3.1, 4.7.5, 4.7.3, 2.7.6, 6.5.6, 2.7.2 | P3.5.1; [review of P3.2](reviews/p3.2-sessions.md): 6.9 | A sign-in journey passes in three browsers; every registered page passes at 360, 768 and 1280 with no serious scan issue; exported spans hold no email, cookie or token; a test reads one request's trace back from the local Grafana stack and finds the HTTP, use-case and SQL levels |
 | P3.7 | MUST | Settings and deletion. Operation: delete my account | 1.6.6, 3.5.2, 4.5.7, 4.8.9.1–4.8.9.4 | P3.5.2 | After deletion no row references the player, and the old cookie is refused |
-| P3.8 | MUST | Admin players. Operations: list players, remove a player | 1.6.7, 3.5.3, 4.8.8.1–4.8.8.3, 3.2.5, 3.3.3 | P3.3, P3.7; [review of P3.2](reviews/p3.2-sessions.md): 6.4 | A removed player's next sign-in ends on the refusal page and their old cookie is refused, the admin's own row has no Remove action, and the walk with a player's session gets 403 from every admin operation |
+| P3.8 | MUST | Admin players. Operations: list players, remove a player | 1.6.7, 3.5.3, 4.8.8.1–4.8.8.3, 3.1.5, 4.8.10.3, 3.2.5, 3.3.3 | P3.3, P3.7; [review of P3.2](reviews/p3.2-sessions.md): 6.4 | A removed player's next sign-in ends on the refusal page and their old cookie is refused, the admin's own row has no Remove action, and the walk with a player's session gets 403 from every admin operation |
 | P3.9 | SHOULD | Session purge, rate limits, blocked list, Google button branding. Operation: list blocked accounts | 3.2.7, 6.5.3, 4.8.8.4, 4.8.1.5 | P3.8; [review of P3.2](reviews/p3.2-sessions.md): 6.5 | Each rule's own done-condition |
 | P3.10 | MUST | Google sign-in on the deployed app | 3.1.8, 3.4.3, 1.6.3, 3.3.4 | Tommy: OAuth client, consent screen, a bootstrap run that also stores `ADMIN_EMAILS` (D21) | An account on no test list signs in and stays signed in after a redeploy; Tommy observes that an address in `ADMIN_EMAILS` is an admin on the deployed app, and that a redeploy without it is not (D22); the workflow passes a digest |
 | P3.11 | MUST | Privacy note | 3.5.4, 4.8.11.1 | none; P3.5.1 links to it | Its three claims match rules 3.5.1, 1.2.6 and 4.8.9.4 |
@@ -140,8 +142,12 @@ Needs P2.5 and P1.2.
   - **3.3.3** went to P3.8, the first item with an admin operation, which P8.1 now needs; until then a 403 walk would pass on nothing.
     P3.3's walk fails on the first admin operation in `openapi.json`, so P3.8 cannot add one without the walk.
   - **4.6.1** went to P10.4: P3.3 proves "no others", and "exactly these" needs every listed operation: 17, plus list blocked accounts if 4.8.8.4 is built and unblock if 4.8.8.5 is.
-- P3.2 has no `IdentityProvider` trait (D20).
-- P3.4 does not need Tommy's OAuth client: its tests run against an in-process issuer. Only P3.10 waits for the client.
+- Two rules left P3.4 under D22 before it was built:
+  - **3.1.5** went to P3.8: no account is blocked before removal exists, and P3.8's done-condition already ends a removed player's sign-in on the refusal page.
+    Rule 4.8.10.3, the refusal page's screen, is "covered by 3.1.5", so it left P3.5.1 for P3.8 with it.
+  - **3.1.6** went to P3.5.1, which renders the failure messages (4.8.10.2). P3.4 proves the three redirects that carry each reason in `failure`.
+- No item builds an `IdentityProvider` trait (D20, amended at P3.4).
+- P3.4 does not need Tommy's OAuth client: its tests run against an in-process issuer, and without the client sign-in answers 503 (D27). Only P3.10 waits for the client.
 - P3.1 stores `DisplayName::uniqueness_key` in its own column under a unique index; Postgres never lowercases a name itself (D13).
 - Rule 1.6.5 moved from P3.1 to P4.4 while P3.1 was built, with Tommy's approval: its done-condition needs a sign-in and two seasons,
   and P4.4 is the first item that has both.

@@ -3,30 +3,30 @@
 use adapters::postgres::PostgresStorage;
 use application::actor::Actor;
 use application::admin_emails::AdminEmails;
-use application::session::{SignOutError, authenticate, sign_in, sign_out};
+use application::session::{SignInError, SignOutError, authenticate, sign_in, sign_out};
 use application::session_token::SessionToken;
-use domain::player::{DisplayName, IdentityClaims, Player, PlayerName, VerifiedIdentity};
+use domain::player::{DisplayName, IdentityClaims, Player, PlayerName};
 use sqlx::PgPool;
 
 use crate::support::FakeClock;
 
-fn identity(subject: &str, email: &str) -> VerifiedIdentity {
-    VerifiedIdentity::from_claims(IdentityClaims {
+/// What the provider asserts about an account whose email it has verified.
+fn identity(subject: &str, email: &str) -> IdentityClaims {
+    IdentityClaims {
         subject: subject.into(),
         email: email.into(),
         email_verified: true,
         name: Some("Pat Player".into()),
-    })
-    .unwrap()
+    }
 }
 
-fn pat() -> VerifiedIdentity {
+fn pat() -> IdentityClaims {
     identity("subject-pat", "pat@example.com")
 }
 
 /// Signs in on a device that presents no earlier session.
-async fn sign_in_on_a_new_device(who: &VerifiedIdentity, storage: &PostgresStorage, clock: &FakeClock) -> SessionToken {
-    sign_in(who, None, storage, clock).await.unwrap()
+async fn sign_in_on_a_new_device(who: &IdentityClaims, storage: &PostgresStorage, clock: &FakeClock) -> SessionToken {
+    sign_in(who.clone(), None, storage, clock).await.unwrap()
 }
 
 /// Who a request carrying `token` acts for, when no admin is configured.
@@ -97,7 +97,7 @@ async fn rule_3_2_3_a_sign_in_ends_the_presented_session_and_no_other(database: 
     let phone = sign_in_on_a_new_device(&pat(), &storage, &clock).await;
     let laptop_before = sign_in_on_a_new_device(&pat(), &storage, &clock).await;
 
-    let laptop_after = sign_in(&pat(), Some(&laptop_before), &storage, &clock).await.unwrap();
+    let laptop_after = sign_in(pat(), Some(&laptop_before), &storage, &clock).await.unwrap();
 
     assert_eq!(actor_of(&laptop_before, &storage, &clock).await, Actor::Anonymous);
     assert!(matches!(
@@ -141,6 +141,25 @@ async fn rule_3_3_1_sign_out_refuses_an_actor_who_is_not_a_player(database: PgPo
     assert!(matches!(system, Err(SignOutError::NotSignedIn(_))));
 }
 
+/// Spec rule 1.6.1 keys a player by a verified email; the refusal is the use case's, whoever built the claims.
+#[sqlx::test]
+async fn a_sign_in_with_an_unverified_email_is_refused_and_adds_no_player(database: PgPool) {
+    let storage = PostgresStorage::new(database.clone());
+    let unverified = IdentityClaims {
+        email_verified: false,
+        ..pat()
+    };
+
+    let refused = sign_in(unverified, None, &storage, &FakeClock::on_day(0)).await;
+
+    assert!(matches!(refused, Err(SignInError::UnverifiedEmail(_))));
+    let players: i64 = sqlx::query_scalar("SELECT count(*) FROM players")
+        .fetch_one(&database)
+        .await
+        .unwrap();
+    assert_eq!(players, 0);
+}
+
 #[sqlx::test]
 async fn a_first_sign_in_adds_a_player_without_a_display_name(database: PgPool) {
     let storage = PostgresStorage::new(database);
@@ -158,7 +177,7 @@ async fn a_first_sign_in_adds_a_player_without_a_display_name(database: PgPool) 
     );
 }
 
-/// What spec rule 3.1.4 asks of storage; plan item P3.4 owns the rule.
+/// What spec rule 3.1.4 asks of storage. `google_sign_in::rule_3_1_4_…` proves the rule through the callback.
 #[sqlx::test]
 async fn a_later_sign_in_keeps_the_player_and_the_display_name_and_refreshes_the_email(database: PgPool) {
     let storage = PostgresStorage::new(database.clone());
@@ -213,7 +232,7 @@ async fn signing_in_as_another_player_ends_the_presented_session_and_no_other(da
     let shared_laptop_as_pat = sign_in_on_a_new_device(&pat(), &storage, &clock).await;
     let sam = identity("subject-sam", "sam@example.com");
 
-    let shared_laptop_as_sam = sign_in(&sam, Some(&shared_laptop_as_pat), &storage, &clock)
+    let shared_laptop_as_sam = sign_in(sam, Some(&shared_laptop_as_pat), &storage, &clock)
         .await
         .unwrap();
 
@@ -241,7 +260,7 @@ async fn a_sign_in_that_presents_an_ended_session_succeeds(database: PgPool) {
         .await
         .unwrap();
 
-    let again = sign_in(&pat(), Some(&ended), &storage, &clock).await.unwrap();
+    let again = sign_in(pat(), Some(&ended), &storage, &clock).await.unwrap();
 
     assert!(matches!(actor_of(&again, &storage, &clock).await, Actor::Player(_)));
     assert_eq!(actor_of(&ended, &storage, &clock).await, Actor::Anonymous);
