@@ -145,13 +145,14 @@ fn rule_4_6_1_no_operation_falls_outside_the_list() {
 }
 
 #[test]
-fn rule_6_4_1_every_error_response_references_the_shared_shape() {
+fn rule_6_4_1_every_4xx_and_5xx_response_references_the_shared_shape() {
     let document = document();
 
     for (path, methods) in document["paths"].as_object().unwrap() {
         for (method, operation) in methods.as_object().unwrap() {
             for (status, response) in operation["responses"].as_object().unwrap() {
-                if status.starts_with('2') {
+                // A redirect, such as sign-in's 303, is no error (spec rule 6.4.1, amended before P3.4).
+                if !(status.starts_with('4') || status.starts_with('5')) {
                     continue;
                 }
                 assert_eq!(

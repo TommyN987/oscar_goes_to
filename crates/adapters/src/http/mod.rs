@@ -1,6 +1,7 @@
 //! The HTTP driver: the JSON API under `/api`, and the built SPA everywhere else.
 
 mod body_limit;
+mod cookies;
 mod error;
 #[cfg(feature = "fake-identity")]
 mod fake_identity;
@@ -10,6 +11,7 @@ mod mutation_guard;
 mod request_telemetry;
 mod security_headers;
 mod session;
+mod sign_in;
 mod spa;
 
 use std::sync::Arc;
@@ -33,6 +35,7 @@ pub use spa::Spa;
 pub const MAX_REQUEST_BODY_BYTES: usize = 16 * 1024;
 
 use crate::config::CanonicalOrigin;
+use crate::google::GoogleSignIn;
 use crate::postgres::PostgresStorage;
 use crate::telemetry::Telemetry;
 
@@ -47,6 +50,8 @@ pub struct ApiState {
     clock: Arc<dyn Clock>,
     admin_emails: Arc<AdminEmails>,
     canonical_origin: Arc<CanonicalOrigin>,
+    /// Absent until the OAuth client is configured; sign-in with Google then answers 503.
+    google_sign_in: Option<Arc<GoogleSignIn>>,
 }
 
 impl ApiState {
@@ -61,6 +66,16 @@ impl ApiState {
             clock,
             admin_emails: Arc::new(admin_emails),
             canonical_origin: Arc::new(canonical_origin),
+            google_sign_in: None,
+        }
+    }
+
+    /// Lets players sign in with the Google client `google`.
+    #[must_use]
+    pub fn with_google_sign_in(self, google: GoogleSignIn) -> Self {
+        Self {
+            google_sign_in: Some(Arc::new(google)),
+            ..self
         }
     }
 }
@@ -79,6 +94,8 @@ fn api() -> OpenApiRouter<ApiState> {
         .routes(routes!(health::readiness))
         .routes(routes!(session::who_am_i))
         .routes(routes!(session::sign_out))
+        .routes(routes!(sign_in::start_sign_in))
+        .routes(routes!(sign_in::sign_in_callback))
         .fallback(error::unknown_operation);
     // A plain route, not an operation: it stays out of the OpenAPI document (spec rule 4.6.1).
     #[cfg(feature = "fake-identity")]

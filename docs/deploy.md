@@ -18,6 +18,7 @@ The recipe also mounts three secrets as environment variables, so the service de
 `database-url` as `DATABASE_URL`, and `otlp-endpoint` and `otlp-headers` as `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS`.
 It sets one plain variable, `CANONICAL_ORIGIN`, to the service's primary URL, with `--update-env-vars`, which keeps a variable set by hand.
 Cloud Run also answers on a second URL; the app refuses every mutation from it (spec rule 3.2.6).
+It sets no Google client yet, so sign-in with Google answers 503 `sign_in_unavailable` until plan item P3.10 adds `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (plan decision D27).
 
 Each new revision connects to Neon and applies pending migrations before it serves.
 If that fails, the revision never becomes ready and the previous one keeps serving.

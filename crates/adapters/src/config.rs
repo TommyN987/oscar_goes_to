@@ -12,6 +12,8 @@ const OTLP_ENDPOINT: &str = "OTEL_EXPORTER_OTLP_ENDPOINT";
 const TELEMETRY_FLUSH_EACH_REQUEST: &str = "TELEMETRY_FLUSH_EACH_REQUEST";
 const ADMIN_EMAILS: &str = "ADMIN_EMAILS";
 const CANONICAL_ORIGIN: &str = "CANONICAL_ORIGIN";
+const GOOGLE_CLIENT_ID: &str = "GOOGLE_CLIENT_ID";
+const GOOGLE_CLIENT_SECRET: &str = "GOOGLE_CLIENT_SECRET";
 /// Cloud Run sets this on every revision; where it is set, the configuration is production's (spec rule 3.4.2).
 #[cfg(feature = "fake-identity")]
 const CLOUD_RUN_SERVICE: &str = "K_SERVICE";
@@ -58,6 +60,35 @@ impl CanonicalOrigin {
     }
 }
 
+/// The OAuth client Google issued for this app (spec rule 3.1.1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GoogleCredentials {
+    /// Public: it travels in the browser's redirect to Google.
+    pub client_id: String,
+    pub client_secret: GoogleClientSecret,
+}
+
+/// The OAuth client's secret. Its `Debug` output hides the value.
+#[derive(Clone, PartialEq, Eq)]
+pub struct GoogleClientSecret(String);
+
+impl GoogleClientSecret {
+    pub fn new(secret: impl Into<String>) -> Self {
+        Self(secret.into())
+    }
+
+    /// The secret itself. Send it only to Google's token endpoint; never log it.
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for GoogleClientSecret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("GoogleClientSecret(<redacted>)")
+    }
+}
+
 /// How telemetry leaves the process.
 #[derive(Debug, PartialEq, Eq)]
 pub struct TelemetryConfig {
@@ -82,6 +113,8 @@ pub struct ServerConfig {
     pub admin_emails: AdminEmails,
     /// Where the browser loads the app from: the deployed URL, or the Vite dev server in development.
     pub canonical_origin: CanonicalOrigin,
+    /// Unset until the OAuth client exists (plan item P3.10); sign-in with Google is then unavailable.
+    pub google: Option<GoogleCredentials>,
 }
 
 /// A configuration variable that is missing or malformed. Its message names the variable.
@@ -142,6 +175,23 @@ impl ServerConfig {
             export: lookup(OTLP_ENDPOINT).is_some_and(|endpoint| !endpoint.is_empty()),
             flush_each_request,
         };
+        let google = match (lookup(GOOGLE_CLIENT_ID), lookup(GOOGLE_CLIENT_SECRET)) {
+            (None, None) => None,
+            (Some(client_id), Some(client_secret)) => Some(GoogleCredentials {
+                client_id,
+                client_secret: GoogleClientSecret(client_secret),
+            }),
+            (Some(_), None) => {
+                return Err(ConfigError::Missing {
+                    variable: GOOGLE_CLIENT_SECRET,
+                });
+            }
+            (None, Some(_)) => {
+                return Err(ConfigError::Missing {
+                    variable: GOOGLE_CLIENT_ID,
+                });
+            }
+        };
         let admin_emails = lookup(ADMIN_EMAILS).map_or_else(|| Ok(AdminEmails::none()), |list| admin_emails(&list))?;
         Ok(Self {
             port,
@@ -150,6 +200,7 @@ impl ServerConfig {
             telemetry,
             admin_emails,
             canonical_origin,
+            google,
         })
     }
 }
@@ -283,6 +334,7 @@ mod tests {
                 },
                 admin_emails: AdminEmails::none(),
                 canonical_origin: CanonicalOrigin::parse(APP_ORIGIN).unwrap(),
+                google: None,
             })
         );
     }
@@ -375,6 +427,77 @@ mod tests {
                 Some(origin.to_owned())
             );
         }
+    }
+
+    #[test]
+    fn without_google_credentials_sign_in_with_google_is_off() {
+        let config = ServerConfig::from_lookup(environment(&[
+            ("PORT", "8080"),
+            ("DATABASE_URL", LOCAL_DATABASE),
+            ("CANONICAL_ORIGIN", APP_ORIGIN),
+        ]))
+        .unwrap();
+
+        assert_eq!(config.google, None);
+    }
+
+    #[test]
+    fn google_credentials_are_the_client_id_and_secret() {
+        let config = ServerConfig::from_lookup(environment(&[
+            ("PORT", "8080"),
+            ("DATABASE_URL", LOCAL_DATABASE),
+            ("CANONICAL_ORIGIN", APP_ORIGIN),
+            ("GOOGLE_CLIENT_ID", "client.apps.googleusercontent.com"),
+            ("GOOGLE_CLIENT_SECRET", "secret-of-the-client"),
+        ]))
+        .unwrap();
+
+        let google = config.google.unwrap();
+        assert_eq!(google.client_id, "client.apps.googleusercontent.com");
+        assert_eq!(google.client_secret.expose(), "secret-of-the-client");
+    }
+
+    /// Half a pair would leave sign-in failing on every attempt, so it fails the start instead.
+    #[test]
+    fn one_google_credential_without_the_other_fails_the_start() {
+        let without_secret = ServerConfig::from_lookup(environment(&[
+            ("PORT", "8080"),
+            ("DATABASE_URL", LOCAL_DATABASE),
+            ("CANONICAL_ORIGIN", APP_ORIGIN),
+            ("GOOGLE_CLIENT_ID", "client.apps.googleusercontent.com"),
+        ]));
+        let without_id = ServerConfig::from_lookup(environment(&[
+            ("PORT", "8080"),
+            ("DATABASE_URL", LOCAL_DATABASE),
+            ("CANONICAL_ORIGIN", APP_ORIGIN),
+            ("GOOGLE_CLIENT_SECRET", "secret-of-the-client"),
+        ]));
+
+        assert_eq!(
+            without_secret,
+            Err(ConfigError::Missing {
+                variable: "GOOGLE_CLIENT_SECRET"
+            })
+        );
+        assert_eq!(
+            without_id,
+            Err(ConfigError::Missing {
+                variable: "GOOGLE_CLIENT_ID"
+            })
+        );
+    }
+
+    #[test]
+    fn debug_output_hides_the_google_client_secret() {
+        let config = ServerConfig::from_lookup(environment(&[
+            ("PORT", "8080"),
+            ("DATABASE_URL", LOCAL_DATABASE),
+            ("CANONICAL_ORIGIN", APP_ORIGIN),
+            ("GOOGLE_CLIENT_ID", "client.apps.googleusercontent.com"),
+            ("GOOGLE_CLIENT_SECRET", "secret-of-the-client"),
+        ]));
+
+        assert!(!format!("{config:?}").contains("secret-of-the-client"));
     }
 
     #[test]

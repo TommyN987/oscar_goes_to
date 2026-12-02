@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use adapters::clock::SystemClock;
 use adapters::config::ServerConfig;
+use adapters::google::{GoogleEndpoints, GoogleSignIn};
 use adapters::http::{self, ApiState, Spa};
 use adapters::postgres::{self, PostgresStorage};
 use adapters::telemetry::Telemetry;
@@ -60,14 +61,23 @@ async fn serve_until_shutdown(config: ServerConfig, telemetry: Telemetry) -> Res
 
     let shutdown_requested =
         shutdown_signals().map_err(|error| format!("cannot listen for the shutdown signals: {error}"))?;
+    let google = config
+        .google
+        .map(|credentials| GoogleSignIn::new(credentials, GoogleEndpoints::google(), &config.canonical_origin))
+        .transpose()
+        .map_err(|error| format!("cannot set up sign-in with Google: {error}"))?;
     let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::UNSPECIFIED, config.port))).await?;
     tracing::info!(port = config.port, "listening");
-    let state = ApiState::new(
+    let mut state = ApiState::new(
         PostgresStorage::new(database.clone()),
         Arc::new(SystemClock),
         config.admin_emails,
         config.canonical_origin,
     );
+    match google {
+        Some(google) => state = state.with_google_sign_in(google),
+        None => tracing::warn!("no Google client is configured, so sign-in with Google is unavailable"),
+    }
     axum::serve(listener, http::router(spa, state, telemetry))
         .with_graceful_shutdown(shutdown_requested)
         .await?;

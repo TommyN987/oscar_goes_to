@@ -2,7 +2,7 @@
 
 use std::error::Error;
 
-use domain::player::{Player, VerifiedIdentity};
+use domain::player::{IdentityClaims, Player, UnverifiedEmail, VerifiedIdentity};
 use domain::session::live_if_used_after;
 use tracing::field::Empty;
 
@@ -15,29 +15,34 @@ use crate::storage::{PlayerStore, SessionStore, StorageError};
 /// Why a sign-in did not happen.
 #[derive(Debug, thiserror::Error)]
 pub enum SignInError {
+    /// The provider has not verified the email, so it cannot key a player (spec rule 1.6.1).
+    #[error(transparent)]
+    UnverifiedEmail(#[from] UnverifiedEmail),
     #[error(transparent)]
     NoToken(#[from] RandomnessUnavailable),
     #[error(transparent)]
     Storage(#[from] StorageError),
 }
 
-/// Signs in the person `identity` describes and returns the token of their new session.
+/// Signs in the person the provider's `claims` describe and returns the token of their new session.
 ///
+/// Claims without a verified email are refused before anything is written.
 /// The session the browser `presented`, if any, is ended: every sign-in gets a new ID (spec rule 3.2.3).
 /// The player's sessions on other devices stay.
 /// The token is generated before anything is written, so a failure to generate it changes nothing.
 #[tracing::instrument(skip_all, fields(player.id = Empty))]
 pub async fn sign_in<S: PlayerStore + SessionStore>(
-    identity: &VerifiedIdentity,
+    claims: IdentityClaims,
     presented: Option<&SessionToken>,
     storage: &S,
     clock: &dyn Clock,
 ) -> Result<SessionToken, SignInError> {
+    let identity = VerifiedIdentity::from_claims(claims)?;
     let token = SessionToken::generate().inspect_err(|error| {
         tracing::error!(error = error as &dyn Error, "no session token could be generated");
     })?;
     let now = clock.now();
-    let player = storage.add_or_refresh_player(identity, now).await?;
+    let player = storage.add_or_refresh_player(&identity, now).await?;
     tracing::Span::current().record("player.id", player.value());
 
     if let Some(presented) = presented {

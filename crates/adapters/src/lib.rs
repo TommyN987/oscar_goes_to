@@ -2,6 +2,7 @@
 
 pub mod clock;
 pub mod config;
+pub mod google;
 pub mod http;
 pub mod postgres;
 pub mod telemetry;

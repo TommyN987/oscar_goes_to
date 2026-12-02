@@ -15,11 +15,17 @@ fake-identity = []
 # in one pull request (spec rule 2.7.8). tracing-opentelemetry runs one minor version ahead.
 application = { version = "0.1.0", path = "../application" }
 axum = "0.8.9"
+# Decodes the parts of an ID token; already in the tree through axum.
+base64 = "0.23.1"
 domain = { version = "0.1.0", path = "../domain" }
 opentelemetry = "=0.33.1"
 opentelemetry-appender-tracing = "=0.33.1"
 opentelemetry-otlp = { version = "=0.33.1", default-features = false, features = ["http-proto", "reqwest-blocking-client", "reqwest-rustls", "trace", "metrics", "logs"] }
 opentelemetry_sdk = "=0.33.1"
+# The calls to Google's token and key endpoints, with the TLS stack opentelemetry-otlp already brings.
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "form", "json"] }
+# Checks an ID token's RS256 signature; already in the tree through sqlx's TLS.
+ring = "0.17.14"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "migrate", "macros", "time"] }

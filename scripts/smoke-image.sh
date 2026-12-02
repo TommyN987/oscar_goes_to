@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts an image against the Postgres of compose.yaml, which must be running, and checks that it serves
 # the SPA shell with its content security policy, liveness, readiness and a JSON 404,
-# and that it has the session operations but no fake sign-in
+# that it has the session operations but no fake sign-in, and that sign-in sends the browser to Google
 # (spec rules 2.3.5, 2.3.6, 2.4.1, 2.4.2, 2.4.5, 2.7.7, 3.4.1, 6.5.1).
 set -euo pipefail
 
@@ -20,11 +20,16 @@ unreachable_otlp_endpoint=http://localhost:1
 # The probes below come from the app's own origin, unless one tests a foreign origin (spec rule 3.2.6).
 app_origin="http://localhost:$port"
 
+# A client ID Google does not know: the redirect is built from it all the same, and no probe follows it to Google.
+probe_client_id=smoke-probe.apps.googleusercontent.com
+
 container=$(docker run --detach --rm --publish "$port:8080" \
     --network gold-ballot_default \
     --env DATABASE_URL="$database_url_in_compose_network" \
     --env CANONICAL_ORIGIN="$app_origin" \
     --env OTEL_EXPORTER_OTLP_ENDPOINT="$unreachable_otlp_endpoint" \
+    --env GOOGLE_CLIENT_ID="$probe_client_id" \
+    --env GOOGLE_CLIENT_SECRET=smoke-probe-not-a-secret \
     "$image")
 trap 'docker stop "$container" >/dev/null' EXIT
 
@@ -75,4 +80,7 @@ expect "a post from another origin is refused" \
     "$(curl --silent --request POST --header 'Origin: https://elsewhere.example' \
         --header 'Content-Type: application/json' --data '{}' \
         "http://localhost:$port/api/session/sign-out")" '"code":"origin_refused"'
+expect "start sign-in redirects to Google" \
+    "$(curl --silent --output /dev/null --write-out '%{http_code} %{redirect_url}' "http://localhost:$port/api/session/sign-in")" \
+    "303 https://accounts.google.com/o/oauth2/v2/auth?response_type=code&client_id=$probe_client_id&"
 expect "the container runs as non-root" "$(docker inspect --format '{{.Config.User}}' "$container")" "nonroot"

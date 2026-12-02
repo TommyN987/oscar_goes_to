@@ -1,5 +1,5 @@
-//! Use cases and the ports they need: clock and storage so far; identity provider and results source
-//! arrive with the plan items that first call them.
+//! Use cases and the ports they need: clock and storage so far; the results source arrives with the plan item
+//! that first calls it. Sign-in has no port: the HTTP adapter hands the provider's claims to it (plan decision D20).
 //!
 //! This crate depends on no HTTP or SQL crate (spec rule 2.1.2).
 
