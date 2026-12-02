@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use adapters::config::{CanonicalOrigin, GoogleClientSecret, GoogleCredentials};
-use adapters::google::GoogleSignIn;
+use adapters::google::{GoogleRefusal, GoogleSignIn, SignInAttempt};
 use adapters::http::{ApiState, router};
 use adapters::postgres::PostgresStorage;
 use adapters::telemetry::Telemetry;
@@ -17,6 +17,10 @@ use reqwest::Url;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use domain::time::UtcInstant;
+
 use crate::support::{APP_ORIGIN, FakeClock, app, body_json, send};
 use crate::test_issuer::{CALLBACK, CLIENT_ID, CLIENT_SECRET, ISSUER, KEY_ID, TestIssuer, rs256_header};
 
@@ -25,13 +29,22 @@ const TODAY: i64 = 20_000;
 const NOW_SECONDS: i64 = TODAY * 24 * 60 * 60;
 const CODE: &str = "code-from-the-issuer";
 
-fn google_app(database: PgPool, issuer: &TestIssuer) -> Router {
-    let canonical_origin = CanonicalOrigin::parse(APP_ORIGIN).unwrap();
+fn google_client(issuer: &TestIssuer) -> GoogleSignIn {
     let credentials = GoogleCredentials {
         client_id: CLIENT_ID.into(),
         client_secret: GoogleClientSecret::new(CLIENT_SECRET),
     };
-    let google = GoogleSignIn::new(credentials, issuer.endpoints(), &canonical_origin).unwrap();
+    GoogleSignIn::new(
+        credentials,
+        issuer.endpoints(),
+        &CanonicalOrigin::parse(APP_ORIGIN).unwrap(),
+    )
+    .unwrap()
+}
+
+fn google_app(database: PgPool, issuer: &TestIssuer) -> Router {
+    let canonical_origin = CanonicalOrigin::parse(APP_ORIGIN).unwrap();
+    let google = google_client(issuer);
     let state = ApiState::new(
         PostgresStorage::new(database),
         Arc::new(FakeClock::on_day(TODAY)),
@@ -442,6 +455,7 @@ async fn rule_3_1_7_a_return_path_outside_the_origin_is_ignored(database: PgPool
         "https://elsewhere.example/ballot",
         "//elsewhere.example/ballot",
         "/\\elsewhere.example/ballot",
+        "/\t/elsewhere.example/ballot",
         "ballot",
     ] {
         let started = start(&app, Some(elsewhere)).await;
@@ -465,10 +479,125 @@ async fn a_same_origin_return_path_is_where_the_sign_in_ends(database: PgPool) {
     assert_eq!(location(&response), "/ballot?category=best-picture");
 }
 
+/// Plan decision D27: without a Google client, both sign-in operations answer 503.
 #[sqlx::test]
-async fn without_google_credentials_sign_in_is_unavailable(database: PgPool) {
-    let response = send(&app(database), Request::get(START).body(Body::empty()).unwrap()).await;
+async fn without_google_credentials_both_sign_in_operations_are_unavailable(database: PgPool) {
+    let app = app(database);
 
-    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(body_json(response).await["code"], "sign_in_unavailable");
+    for path in [START.to_owned(), format!("{CALLBACK}?code={CODE}&state=any")] {
+        let response = send(&app, Request::get(&path).body(Body::empty()).unwrap()).await;
+
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE, "{path}");
+        assert_eq!(body_json(response).await["code"], "sign_in_unavailable", "{path}");
+    }
+}
+
+/// Spec rule 3.2.3 through the callback: a Google sign-in ends the session the browser presented, as any sign-in does.
+#[sqlx::test]
+async fn a_google_sign_in_ends_the_session_the_browser_presented(database: PgPool) {
+    let issuer = TestIssuer::start().await;
+    let app = google_app(database, &issuer);
+    let before = session_cookie(&sign_in_with(&app, &issuer, |_| {}).await).unwrap();
+    let started = start(&app, None).await;
+    issuer.grant(
+        CODE,
+        &started.param("code_challenge"),
+        issuer.sign(&rs256_header(), &started.claims_of_pat()),
+    );
+
+    let callback = Request::get(format!("{CALLBACK}?code={CODE}&state={}", started.param("state")))
+        .header(COOKIE, format!("{}; {before}", started.attempt_cookie))
+        .body(Body::empty())
+        .unwrap();
+    let after = session_cookie(&send(&app, callback).await).unwrap();
+
+    let status_with = |cookie: String| {
+        let app = app.clone();
+        async move {
+            let request = Request::get("/api/session")
+                .header(COOKIE, cookie)
+                .body(Body::empty())
+                .unwrap();
+            send(&app, request).await.status()
+        }
+    };
+    assert_eq!(status_with(before).await, StatusCode::UNAUTHORIZED);
+    assert_eq!(status_with(after).await, StatusCode::OK);
+}
+
+/// Google's documentation allows its issuer without the scheme too.
+#[sqlx::test]
+async fn an_id_token_from_googles_issuer_without_the_scheme_is_accepted(database: PgPool) {
+    let issuer = TestIssuer::start().await;
+    let app = google_app(database, &issuer);
+
+    let response = sign_in_with(&app, &issuer, |claims| claims["iss"] = "accounts.google.com".into()).await;
+
+    assert!(session_cookie(&response).is_some());
+}
+
+/// The `state` is checked before Google's `error`, so a link from another site cannot cancel a sign-in in progress.
+#[sqlx::test]
+async fn a_canceled_consent_with_a_wrong_state_is_refused_as_a_google_error(database: PgPool) {
+    let issuer = TestIssuer::start().await;
+    let app = google_app(database, &issuer);
+    let started = start(&app, None).await;
+
+    let response = send(&app, started.callback("error=access_denied&state=not-the-state")).await;
+
+    assert_refused_with(&response, "google_error");
+}
+
+/// The return path is checked again when the cookie comes back, so a cookie written elsewhere cannot redirect.
+#[sqlx::test]
+async fn an_attempt_cookie_with_a_return_path_outside_the_origin_is_refused(database: PgPool) {
+    let issuer = TestIssuer::start().await;
+    let app = google_app(database, &issuer);
+    let mut started = start(&app, None).await;
+    let (attempt, _) = started.attempt_cookie.rsplit_once('.').unwrap();
+    started.attempt_cookie = format!("{attempt}.{}", URL_SAFE_NO_PAD.encode("//elsewhere.example"));
+    issuer.grant(
+        CODE,
+        &started.param("code_challenge"),
+        issuer.sign(&rs256_header(), &started.claims_of_pat()),
+    );
+
+    let response = send(
+        &app,
+        started.callback(&format!("code={CODE}&state={}", started.param("state"))),
+    )
+    .await;
+
+    assert_refused_with(&response, "google_error");
+}
+
+/// A browser drops a cookie of more than about 4 KB, which would fail the sign-in; a long return path ends home instead.
+#[sqlx::test]
+async fn a_return_path_too_long_for_the_attempt_cookie_ends_home(database: PgPool) {
+    let issuer = TestIssuer::start().await;
+    let app = google_app(database, &issuer);
+    let started = start(&app, Some(&format!("/{}", "a".repeat(600)))).await;
+    let id_token = issuer.sign(&rs256_header(), &started.claims_of_pat());
+
+    let response = complete(&app, &issuer, &started, id_token).await;
+
+    assert!(started.attempt_cookie.len() < 300, "{}", started.attempt_cookie.len());
+    assert_eq!(location(&response), "/");
+}
+
+/// The token endpoint's OAuth error, such as `invalid_client`, is what tells a misconfigured client apart.
+#[tokio::test]
+async fn a_refused_code_reports_googles_error_code() {
+    let issuer = TestIssuer::start().await;
+    let now = UtcInstant::from_millis_since_epoch(NOW_SECONDS * 1000);
+
+    let refused = google_client(&issuer)
+        .identify("never-granted", &SignInAttempt::generate().unwrap(), now)
+        .await
+        .unwrap_err();
+
+    assert!(
+        matches!(&refused, GoogleRefusal::CodeRefused { error: Some(error), .. } if error == "invalid_grant"),
+        "{refused:?}"
+    );
 }

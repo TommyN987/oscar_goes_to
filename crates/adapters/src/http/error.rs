@@ -26,8 +26,6 @@ pub enum ErrorCode {
     InvalidBody,
     /// The path is an operation's, but the method is not.
     MethodNotAllowed,
-    /// The identity provider has not verified the account's email (spec rule 1.6.1).
-    UnverifiedEmail,
     /// The server has no Google client configured, so nobody can sign in with Google.
     SignInUnavailable,
 }
@@ -44,7 +42,6 @@ impl ErrorCode {
             Self::JsonRequired => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::InvalidBody => StatusCode::BAD_REQUEST,
             Self::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
-            Self::UnverifiedEmail => StatusCode::FORBIDDEN,
             Self::SignInUnavailable => StatusCode::SERVICE_UNAVAILABLE,
         }
     }
@@ -108,12 +105,11 @@ impl From<StorageError> for ApiError {
 impl From<SignInError> for ApiError {
     fn from(error: SignInError) -> Self {
         match error {
-            SignInError::UnverifiedEmail(_) => Self::new(
-                ErrorCode::UnverifiedEmail,
-                "Google has not verified this email address.",
-            ),
+            // No JSON route signs in with unverified claims: the callback redirects with `failure=unverified_email`,
+            // and the fake route's claims are always verified. Reaching this is the server's own fault.
+            SignInError::UnverifiedEmail(_) => Self::internal(),
             // The use case has logged the cause.
-            SignInError::NoToken(_) => Self::new(ErrorCode::Internal, SERVER_FAILED),
+            SignInError::NoToken(_) => Self::internal(),
             SignInError::Storage(failure) => failure.into(),
         }
     }

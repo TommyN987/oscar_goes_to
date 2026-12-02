@@ -25,6 +25,7 @@ An Oscar prediction game. A Rust backend (axum, sqlx, Postgres) serves a JSON AP
 - **Never print a secret.** Refer to entries in `.env` by name.
 - **Verify, then claim.** Say what was run and what was not. End a slice with `/finish-slice`.
 - **Build only what a spec rule asks for.** If a rule's done-condition cannot be met yet, say what blocks it; do not defer it silently.
+- **Reviews.** After finishing with the implementation of a package from the implementation plan, spawn subagents to review the diff (the `spec-conformance-reviewer` to do its job, and a general purpose one for code review). Fix findings that you can address on your own, and surface the ones that require the user's input as per existing rules.
 - **Check current documentation** before using SvelteKit 3, sqlx 0.9 or the OpenTelemetry 0.33 crates in a way this repo has not used them yet. They postdate most training data.
 
 ## Keeping context small

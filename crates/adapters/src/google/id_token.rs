@@ -18,13 +18,14 @@ pub(super) struct PublishedKeys {
     keys: Vec<PublishedKey>,
 }
 
+/// One key of the set. Only an RSA key has `n` and `e`; a key of another type is read, and never matches.
 #[derive(Deserialize)]
 struct PublishedKey {
     kid: String,
     kty: String,
     /// The modulus and the exponent, big-endian, in unpadded base64url.
-    n: String,
-    e: String,
+    n: Option<String>,
+    e: Option<String>,
 }
 
 /// What the token must say to sign in for this attempt.
@@ -93,14 +94,15 @@ pub(super) fn verify(
     if header.alg != "RS256" {
         return Err(IdTokenRefusal::Algorithm);
     }
-    let key = keys
+    let (n, e) = keys
         .keys
         .iter()
-        .find(|key| key.kty == "RSA" && header.kid.as_deref() == Some(key.kid.as_str()))
+        .filter(|key| key.kty == "RSA" && header.kid.as_deref() == Some(key.kid.as_str()))
+        .find_map(|key| key.n.as_deref().zip(key.e.as_deref()))
         .ok_or(IdTokenRefusal::UnknownKey)?;
     let public_key = RsaPublicKeyComponents {
-        n: decode(&key.n)?,
-        e: decode(&key.e)?,
+        n: decode(n)?,
+        e: decode(e)?,
     };
     public_key
         .verify(

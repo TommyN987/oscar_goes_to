@@ -175,7 +175,15 @@ impl ServerConfig {
             export: lookup(OTLP_ENDPOINT).is_some_and(|endpoint| !endpoint.is_empty()),
             flush_each_request,
         };
-        let google = match (lookup(GOOGLE_CLIENT_ID), lookup(GOOGLE_CLIENT_SECRET)) {
+        // Empty is unset. Surrounding whitespace, as `echo` leaves a newline, would fail every code exchange.
+        let credential = |variable| match lookup(variable).filter(|value: &String| !value.is_empty()) {
+            Some(value) if value.trim() != value => Err(ConfigError::Invalid {
+                variable,
+                reason: "has leading or trailing whitespace".into(),
+            }),
+            value => Ok(value),
+        };
+        let google = match (credential(GOOGLE_CLIENT_ID)?, credential(GOOGLE_CLIENT_SECRET)?) {
             (None, None) => None,
             (Some(client_id), Some(client_secret)) => Some(GoogleCredentials {
                 client_id,
@@ -435,6 +443,41 @@ mod tests {
             ("PORT", "8080"),
             ("DATABASE_URL", LOCAL_DATABASE),
             ("CANONICAL_ORIGIN", APP_ORIGIN),
+        ]))
+        .unwrap();
+
+        assert_eq!(config.google, None);
+    }
+
+    /// A value pasted with a newline, as `echo` adds one, would fail every code exchange with `invalid_client`.
+    #[test]
+    fn a_google_credential_with_surrounding_whitespace_fails_the_start() {
+        let config = ServerConfig::from_lookup(environment(&[
+            ("PORT", "8080"),
+            ("DATABASE_URL", LOCAL_DATABASE),
+            ("CANONICAL_ORIGIN", APP_ORIGIN),
+            ("GOOGLE_CLIENT_ID", "client.apps.googleusercontent.com"),
+            ("GOOGLE_CLIENT_SECRET", "secret-of-the-client\n"),
+        ]));
+
+        assert!(matches!(
+            config,
+            Err(ConfigError::Invalid {
+                variable: "GOOGLE_CLIENT_SECRET",
+                ..
+            })
+        ));
+    }
+
+    /// An empty variable is unset, as the OTLP endpoint's is: `.env.example` lists both with empty values.
+    #[test]
+    fn empty_google_credentials_leave_sign_in_with_google_off() {
+        let config = ServerConfig::from_lookup(environment(&[
+            ("PORT", "8080"),
+            ("DATABASE_URL", LOCAL_DATABASE),
+            ("CANONICAL_ORIGIN", APP_ORIGIN),
+            ("GOOGLE_CLIENT_ID", ""),
+            ("GOOGLE_CLIENT_SECRET", ""),
         ]))
         .unwrap();
 

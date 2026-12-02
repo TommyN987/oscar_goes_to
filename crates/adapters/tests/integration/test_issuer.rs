@@ -142,6 +142,15 @@ async fn published_keys(State(issuer): State<Issuer>) -> Json<Value> {
     let public = RsaPublicKeyComponents::<Vec<u8>>::from(issuer.key.public());
     Json(json!({
         "keys": [{
+            // A key of another type, as a key set may hold beside the RSA keys; the adapter skips it.
+            "kty": "EC",
+            "alg": "ES256",
+            "use": "sig",
+            "kid": "elliptic-key",
+            "crv": "P-256",
+            "x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
+            "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0",
+        }, {
             "kty": "RSA",
             "alg": "RS256",
             "use": "sig",
