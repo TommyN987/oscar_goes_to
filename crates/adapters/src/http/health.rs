@@ -2,11 +2,10 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use serde::Serialize;
-use sqlx::PgPool;
 use utoipa::ToSchema;
 
+use super::ApiState;
 use super::error::{ApiError, ErrorCode};
-use crate::postgres;
 
 #[derive(Serialize, ToSchema)]
 pub struct Liveness {
@@ -41,8 +40,8 @@ pub async fn liveness() -> Json<Liveness> {
         (status = SERVICE_UNAVAILABLE, description = "The database is not reachable.", body = ApiError),
     )
 )]
-pub async fn readiness(State(database): State<PgPool>) -> Result<StatusCode, ApiError> {
-    if postgres::is_reachable(&database).await {
+pub async fn readiness(State(state): State<ApiState>) -> Result<StatusCode, ApiError> {
+    if state.storage.is_reachable().await {
         Ok(StatusCode::NO_CONTENT)
     } else {
         Err(ApiError::new(

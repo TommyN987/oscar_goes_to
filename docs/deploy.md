@@ -16,6 +16,8 @@ The service's settings live in the `deploy` recipe of the `justfile`:
 region `europe-west1`, at most one instance, scale to zero, request-based billing, 256 MiB, first-generation environment.
 The recipe also mounts three secrets as environment variables, so the service definition holds no secret value:
 `database-url` as `DATABASE_URL`, and `otlp-endpoint` and `otlp-headers` as `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS`.
+It sets one plain variable, `CANONICAL_ORIGIN`, to the service's primary URL, with `--update-env-vars`, which keeps a variable set by hand.
+Cloud Run also answers on a second URL; the app refuses every mutation from it (spec rule 3.2.6).
 
 Each new revision connects to Neon and applies pending migrations before it serves.
 If that fails, the revision never becomes ready and the previous one keeps serving.

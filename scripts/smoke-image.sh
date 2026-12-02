@@ -17,9 +17,13 @@ database_url_in_compose_network=${DATABASE_URL/@localhost:/@postgres:}
 # neither fails nor slows a request (spec rule 2.7.7).
 unreachable_otlp_endpoint=http://localhost:1
 
+# The probes below come from the app's own origin, unless one tests a foreign origin (spec rule 3.2.6).
+app_origin="http://localhost:$port"
+
 container=$(docker run --detach --rm --publish "$port:8080" \
     --network gold-ballot_default \
     --env DATABASE_URL="$database_url_in_compose_network" \
+    --env CANONICAL_ORIGIN="$app_origin" \
     --env OTEL_EXPORTER_OTLP_ENDPOINT="$unreachable_otlp_endpoint" \
     "$image")
 trap 'docker stop "$container" >/dev/null' EXIT
@@ -60,11 +64,15 @@ expect "an unknown API path is a JSON 404" "$(curl --silent "http://localhost:$p
 expect "who am I asks a request without a session to sign in" \
     "$(curl --silent "http://localhost:$port/api/session")" '"code":"not_signed_in"'
 expect "the release image has no fake sign-in" \
-    "$(curl --silent --request POST --header 'Content-Type: application/json' \
-        --data '{"subject":"probe","email":"probe@example.com"}' \
+    "$(curl --silent --request POST --header "Origin: $app_origin" \
+        --header 'Content-Type: application/json' --data '{"subject":"probe","email":"probe@example.com"}' \
         "http://localhost:$port/api/fake-identity/sign-in")" '"code":"not_found"'
 expect "the fake sign-in route answers 404" \
     "$(curl --silent --output /dev/null --write-out '%{http_code}' --request POST \
-        --header 'Content-Type: application/json' --data '{"subject":"probe","email":"probe@example.com"}' \
+        --header "Origin: $app_origin" --header 'Content-Type: application/json' --data '{"subject":"probe","email":"probe@example.com"}' \
         "http://localhost:$port/api/fake-identity/sign-in")" "404"
+expect "a post from another origin is refused" \
+    "$(curl --silent --request POST --header 'Origin: https://elsewhere.example' \
+        --header 'Content-Type: application/json' --data '{}' \
+        "http://localhost:$port/api/session/sign-out")" '"code":"origin_refused"'
 expect "the container runs as non-root" "$(docker inspect --format '{{.Config.User}}' "$container")" "nonroot"

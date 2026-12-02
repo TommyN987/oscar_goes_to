@@ -11,6 +11,7 @@ const DATABASE_URL: &str = "DATABASE_URL";
 const OTLP_ENDPOINT: &str = "OTEL_EXPORTER_OTLP_ENDPOINT";
 const TELEMETRY_FLUSH_EACH_REQUEST: &str = "TELEMETRY_FLUSH_EACH_REQUEST";
 const ADMIN_EMAILS: &str = "ADMIN_EMAILS";
+const CANONICAL_ORIGIN: &str = "CANONICAL_ORIGIN";
 /// Cloud Run sets this on every revision; where it is set, the configuration is production's (spec rule 3.4.2).
 #[cfg(feature = "fake-identity")]
 const CLOUD_RUN_SERVICE: &str = "K_SERVICE";
@@ -29,6 +30,31 @@ impl DatabaseUrl {
 impl fmt::Debug for DatabaseUrl {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("DatabaseUrl(<redacted>)")
+    }
+}
+
+/// The one origin the app is served from, spelled as a browser writes it in `Origin`:
+/// scheme, host and any port that is not the scheme's default, in lowercase. A mutation that a page of any
+/// other origin sends is refused (spec rule 3.2.6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CanonicalOrigin(String);
+
+impl CanonicalOrigin {
+    /// The origin, if `value` is spelled as a browser would send it. The check compares bytes, so a value
+    /// spelled any other way could never match.
+    pub fn parse(value: &str) -> Option<Self> {
+        let host_and_port = value
+            .strip_prefix("https://")
+            .or_else(|| value.strip_prefix("http://"))?;
+        let browser_spelling = !host_and_port.is_empty()
+            && host_and_port
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || b".-:".contains(&byte));
+        browser_spelling.then(|| Self(value.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
     }
 }
 
@@ -54,6 +80,8 @@ pub struct ServerConfig {
     pub telemetry: TelemetryConfig,
     /// Who is an admin (spec rule 1.6.3). Unset, nobody is.
     pub admin_emails: AdminEmails,
+    /// Where the browser loads the app from: the deployed URL, or the Vite dev server in development.
+    pub canonical_origin: CanonicalOrigin,
 }
 
 /// A configuration variable that is missing or malformed. Its message names the variable.
@@ -93,6 +121,13 @@ impl ServerConfig {
         let database_url = lookup(DATABASE_URL)
             .map(DatabaseUrl)
             .ok_or(ConfigError::Missing { variable: DATABASE_URL })?;
+        let canonical_origin = lookup(CANONICAL_ORIGIN).ok_or(ConfigError::Missing {
+            variable: CANONICAL_ORIGIN,
+        })?;
+        let canonical_origin = CanonicalOrigin::parse(&canonical_origin).ok_or(ConfigError::Invalid {
+            variable: CANONICAL_ORIGIN,
+            reason: "expected the scheme, host and port only, in lowercase, such as `https://example.com`".into(),
+        })?;
         let flush_each_request = match lookup(TELEMETRY_FLUSH_EACH_REQUEST).as_deref() {
             None | Some("false") => false,
             Some("true") => true,
@@ -114,6 +149,7 @@ impl ServerConfig {
             database_url,
             telemetry,
             admin_emails,
+            canonical_origin,
         })
     }
 }
@@ -153,6 +189,7 @@ mod tests {
     use super::*;
 
     const LOCAL_DATABASE: &str = "postgres://user:secret@localhost/gold_ballot";
+    const APP_ORIGIN: &str = "https://gold-ballot.example";
     const ENV_EXAMPLE: &str = include_str!("../../../.env.example");
     const JUSTFILE: &str = include_str!("../../../justfile");
 
@@ -176,7 +213,11 @@ mod tests {
 
     #[test]
     fn rule_2_4_3_a_missing_port_is_named() {
-        let error = ServerConfig::from_lookup(environment(&[("DATABASE_URL", LOCAL_DATABASE)])).unwrap_err();
+        let error = ServerConfig::from_lookup(environment(&[
+            ("DATABASE_URL", LOCAL_DATABASE),
+            ("CANONICAL_ORIGIN", APP_ORIGIN),
+        ]))
+        .unwrap_err();
 
         assert_eq!(error, ConfigError::Missing { variable: "PORT" });
         assert!(error.to_string().contains("PORT"));
@@ -184,8 +225,12 @@ mod tests {
 
     #[test]
     fn rule_2_4_3_a_malformed_port_is_named() {
-        let error = ServerConfig::from_lookup(environment(&[("PORT", "eighty"), ("DATABASE_URL", LOCAL_DATABASE)]))
-            .unwrap_err();
+        let error = ServerConfig::from_lookup(environment(&[
+            ("PORT", "eighty"),
+            ("DATABASE_URL", LOCAL_DATABASE),
+            ("CANONICAL_ORIGIN", APP_ORIGIN),
+        ]))
+        .unwrap_err();
 
         assert!(matches!(error, ConfigError::Invalid { variable: "PORT", .. }));
     }
@@ -220,7 +265,11 @@ mod tests {
 
     #[test]
     fn the_spa_directory_is_optional() {
-        let config = ServerConfig::from_lookup(environment(&[("PORT", "8080"), ("DATABASE_URL", LOCAL_DATABASE)]));
+        let config = ServerConfig::from_lookup(environment(&[
+            ("PORT", "8080"),
+            ("DATABASE_URL", LOCAL_DATABASE),
+            ("CANONICAL_ORIGIN", APP_ORIGIN),
+        ]));
 
         assert_eq!(
             config,
@@ -233,6 +282,7 @@ mod tests {
                     flush_each_request: false,
                 },
                 admin_emails: AdminEmails::none(),
+                canonical_origin: CanonicalOrigin::parse(APP_ORIGIN).unwrap(),
             })
         );
     }
@@ -242,6 +292,7 @@ mod tests {
         let config = ServerConfig::from_lookup(environment(&[
             ("PORT", "8080"),
             ("DATABASE_URL", LOCAL_DATABASE),
+            ("CANONICAL_ORIGIN", APP_ORIGIN),
             ("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4318"),
             ("TELEMETRY_FLUSH_EACH_REQUEST", "true"),
         ]))
@@ -261,6 +312,7 @@ mod tests {
         let error = ServerConfig::from_lookup(environment(&[
             ("PORT", "8080"),
             ("DATABASE_URL", LOCAL_DATABASE),
+            ("CANONICAL_ORIGIN", APP_ORIGIN),
             ("TELEMETRY_FLUSH_EACH_REQUEST", "yes"),
         ]))
         .unwrap_err();
@@ -269,10 +321,68 @@ mod tests {
     }
 
     #[test]
+    fn rule_2_4_3_a_missing_canonical_origin_is_named() {
+        let error =
+            ServerConfig::from_lookup(environment(&[("PORT", "8080"), ("DATABASE_URL", LOCAL_DATABASE)])).unwrap_err();
+
+        assert_eq!(
+            error,
+            ConfigError::Missing {
+                variable: "CANONICAL_ORIGIN"
+            }
+        );
+    }
+
+    /// A browser writes `Origin` as scheme, host and port only, in lowercase, and the check compares bytes:
+    /// any other spelling would refuse every mutation, so it fails the start instead (spec rule 3.2.6).
+    #[test]
+    fn rule_2_4_3_a_canonical_origin_a_browser_would_never_send_fails_the_start() {
+        for origin in [
+            "gold-ballot.example",
+            "ftp://gold-ballot.example",
+            "https://",
+            "https://gold-ballot.example/",
+            "https://gold-ballot.example/app",
+            "https://Gold-Ballot.example",
+            "https://gold ballot.example",
+        ] {
+            let error = ServerConfig::from_lookup(|variable| match variable {
+                "PORT" => Some("8080".into()),
+                "DATABASE_URL" => Some(LOCAL_DATABASE.into()),
+                "CANONICAL_ORIGIN" => Some(origin.into()),
+                _ => None,
+            })
+            .unwrap_err();
+
+            assert!(
+                matches!(
+                    error,
+                    ConfigError::Invalid {
+                        variable: "CANONICAL_ORIGIN",
+                        ..
+                    }
+                ),
+                "for `{origin}`: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_canonical_origin_may_name_a_port() {
+        for origin in ["http://localhost:5173", "https://gold-ballot.example"] {
+            assert_eq!(
+                CanonicalOrigin::parse(origin).map(|parsed| parsed.as_str().to_owned()),
+                Some(origin.to_owned())
+            );
+        }
+    }
+
+    #[test]
     fn the_admins_are_the_emails_the_configuration_lists() {
         let config = ServerConfig::from_lookup(environment(&[
             ("PORT", "8080"),
             ("DATABASE_URL", LOCAL_DATABASE),
+            ("CANONICAL_ORIGIN", APP_ORIGIN),
             ("ADMIN_EMAILS", "tommy@example.com, second@example.com"),
         ]))
         .unwrap();
@@ -286,6 +396,7 @@ mod tests {
         let config = ServerConfig::from_lookup(environment(&[
             ("PORT", "8080"),
             ("DATABASE_URL", LOCAL_DATABASE),
+            ("CANONICAL_ORIGIN", APP_ORIGIN),
             ("ADMIN_EMAILS", " tommy@example.com ,, "),
         ]))
         .unwrap();
@@ -305,6 +416,7 @@ mod tests {
             let error = ServerConfig::from_lookup(|variable| match variable {
                 "PORT" => Some("8080".into()),
                 "DATABASE_URL" => Some(LOCAL_DATABASE.into()),
+                "CANONICAL_ORIGIN" => Some(APP_ORIGIN.into()),
                 "ADMIN_EMAILS" => Some(list.into()),
                 _ => None,
             })
@@ -318,8 +430,12 @@ mod tests {
 
     #[test]
     fn without_a_list_nobody_is_an_admin() {
-        let config =
-            ServerConfig::from_lookup(environment(&[("PORT", "8080"), ("DATABASE_URL", LOCAL_DATABASE)])).unwrap();
+        let config = ServerConfig::from_lookup(environment(&[
+            ("PORT", "8080"),
+            ("DATABASE_URL", LOCAL_DATABASE),
+            ("CANONICAL_ORIGIN", APP_ORIGIN),
+        ]))
+        .unwrap();
 
         assert_eq!(config.admin_emails, AdminEmails::none());
     }
@@ -330,6 +446,7 @@ mod tests {
         let on_cloud_run = ServerConfig::from_lookup(environment(&[
             ("PORT", "8080"),
             ("DATABASE_URL", LOCAL_DATABASE),
+            ("CANONICAL_ORIGIN", APP_ORIGIN),
             ("K_SERVICE", "gold-ballot"),
         ]));
 
@@ -346,6 +463,7 @@ mod tests {
             match variable {
                 PORT => Some("8080".into()),
                 DATABASE_URL => Some(LOCAL_DATABASE.into()),
+                CANONICAL_ORIGIN => Some(APP_ORIGIN.into()),
                 _ => None,
             }
         })
@@ -371,18 +489,24 @@ mod tests {
         assert!(recipe_command.contains("--features fake-identity"), "{recipe_command}");
     }
 
+    /// The deploy sets secrets with `--set-secrets` and plain values with `--update-env-vars`.
     #[test]
     fn rule_2_1_4_env_example_names_every_variable_the_deploy_sets() {
-        let set_by_the_deploy = JUSTFILE
-            .lines()
-            .find_map(|line| line.trim().strip_prefix("--set-secrets="))
-            .expect("the deploy recipe passes --set-secrets")
-            .trim_end_matches('\\')
-            .trim();
+        let assignments = |flag: &str| -> Vec<&str> {
+            JUSTFILE
+                .lines()
+                .find_map(|line| line.trim().strip_prefix(flag))
+                .unwrap_or_else(|| panic!("the deploy recipe passes {flag}"))
+                .trim_end_matches('\\')
+                .trim()
+                .split(',')
+                .collect()
+        };
+        let set_by_the_deploy = [assignments("--set-secrets="), assignments("--update-env-vars=")].concat();
 
         let unnamed: Vec<&str> = set_by_the_deploy
-            .split(',')
-            .map(|assignment| assignment.split_once('=').expect("NAME=secret:version").0)
+            .into_iter()
+            .map(|assignment| assignment.split_once('=').expect("NAME=value").0)
             .filter(|variable| !env_example_names(variable))
             .collect();
         assert!(unnamed.is_empty(), ".env.example does not name {unnamed:?}");
@@ -390,7 +514,11 @@ mod tests {
 
     #[test]
     fn rule_6_5_6_debug_output_hides_the_database_password() {
-        let config = ServerConfig::from_lookup(environment(&[("PORT", "8080"), ("DATABASE_URL", LOCAL_DATABASE)]));
+        let config = ServerConfig::from_lookup(environment(&[
+            ("PORT", "8080"),
+            ("DATABASE_URL", LOCAL_DATABASE),
+            ("CANONICAL_ORIGIN", APP_ORIGIN),
+        ]));
 
         assert!(!format!("{config:?}").contains("secret"));
     }

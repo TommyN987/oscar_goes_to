@@ -1,30 +1,22 @@
 //! The router, called in-process without a socket.
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "a test fails by panicking, in its helper functions too"
-)]
 
-use std::fs;
-use std::path::PathBuf;
-use std::sync::Arc;
-
-use adapters::clock::SystemClock;
-use adapters::http::{ApiState, MAX_REQUEST_BODY_BYTES, Spa, router};
+use adapters::http::{MAX_REQUEST_BODY_BYTES, Spa, router};
 use adapters::telemetry::Telemetry;
-use application::admin_emails::AdminEmails;
 use axum::Router;
 use axum::body::Body;
 use axum::http::header::{
-    CACHE_CONTROL, CONTENT_LENGTH, CONTENT_SECURITY_POLICY, CONTENT_TYPE, STRICT_TRANSPORT_SECURITY,
+    CACHE_CONTROL, CONTENT_LENGTH, CONTENT_SECURITY_POLICY, CONTENT_TYPE, ORIGIN, STRICT_TRANSPORT_SECURITY,
     X_CONTENT_TYPE_OPTIONS,
 };
 use axum::http::{Request, Response, StatusCode};
-use http_body_util::BodyExt;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
+use std::fs;
+use std::path::PathBuf;
 use std::time::Duration;
 use tower::ServiceExt;
+
+use crate::support::{APP_ORIGIN, body_json, body_text, state};
 
 const SHELL: &str = "<!doctype html><title>shell</title>";
 
@@ -33,27 +25,15 @@ async fn get(router: Router, path: &str) -> Response<Body> {
     router.oneshot(request).await.unwrap()
 }
 
-/// Posts a body of `length` bytes, declared in `Content-Length` as a client over a socket would.
+/// Posts a body of `length` bytes from the app's origin, declared in `Content-Length` as a client over a socket would.
 async fn post_body_of(router: Router, path: &str, length: usize) -> Response<Body> {
     let request = Request::post(path)
+        .header(ORIGIN, APP_ORIGIN)
+        .header(CONTENT_TYPE, "application/json")
         .header(CONTENT_LENGTH, length)
         .body(Body::from(vec![b' '; length]))
         .unwrap();
     router.oneshot(request).await.unwrap()
-}
-
-async fn body_text(response: Response<Body>) -> String {
-    let bytes = response.into_body().collect().await.unwrap().to_bytes();
-    String::from_utf8(bytes.to_vec()).unwrap()
-}
-
-async fn body_json(response: Response<Body>) -> serde_json::Value {
-    serde_json::from_str(&body_text(response).await).unwrap()
-}
-
-/// What the router needs besides a database; no test in this file signs in.
-fn state(database: PgPool) -> ApiState {
-    ApiState::new(database, Arc::new(SystemClock), AdminEmails::none())
 }
 
 /// A pool pointed at a port where no Postgres listens. It connects only when a query runs.
@@ -244,6 +224,19 @@ async fn rule_6_5_2_an_oversize_body_is_refused_with_413() {
 
     assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
     assert_eq!(body_json(response).await["code"], "payload_too_large");
+}
+
+/// Spec rule 6.4.1 asks every API error for the shared shape, including the router's own refusals.
+#[tokio::test]
+async fn rule_6_4_1_a_method_an_api_path_does_not_take_is_a_json_405() {
+    let response = get(
+        router(None, state(unreachable_database()), Telemetry::disabled()),
+        "/api/session/sign-out",
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(body_json(response).await["code"], "method_not_allowed");
 }
 
 #[tokio::test]

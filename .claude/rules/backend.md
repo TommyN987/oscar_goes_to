@@ -18,6 +18,8 @@ paths:
 - Authorization lives in the use cases, through an actor value.
   The HTTP adapter only turns the session cookie into an `Actor`; a request without a live session is `Actor::Anonymous`,
   and the use case refuses it.
+  One exception (D23): a mutation takes `SignedInActor` before its body, so a missing session answers 401 before a malformed body answers 400.
+  The use case still decides what the actor may do.
 - A storage port is one trait per aggregate in `application/src/storage.rs`; `PostgresStorage` implements them all.
   A port method is named for what the store does, such as `add_or_refresh_player`, not for the event that calls it.
 - A failure is logged once, where it happens and inside its span: the storage adapter logs a storage failure, so no `From` impl logs.
@@ -36,11 +38,14 @@ paths:
 - Code that runs in production does not panic on a failure: clippy denies `unwrap` and `expect` outside tests.
   A failure becomes a typed error, or a value that is right at the limit, such as a saturated count.
   A call that cannot fail by construction keeps its `expect` under `#[expect(clippy::expect_used, reason = "...")]`,
-  and the reason names what guarantees it. A file under `tests/` allows both lints in its first lines.
+  and the reason names what guarantees it. A test binary's root file, such as `tests/integration/main.rs`, allows both lints in its first lines.
 
 ## HTTP
 
 - Handlers stay thin: extract, call a use case, map the result.
+- An `/api` mutation must carry the canonical `Origin` and a JSON `Content-Type`; `http/mutation_guard.rs` refuses it otherwise (spec rule 3.2.6).
+  It reads its body with `ApiJson<T>` after `SignedInActor`, and takes `EmptyObject` when it has no input.
+  It declares 400, 401, 403, 413 and 415; the walk in `tests/integration/openapi_walk.rs` fails if it gets a 401, 403 or 415 left undeclared.
 - Every `/api` answer carries `Cache-Control: no-store`, set once in `http/mod.rs`; a handler sets no cache header.
 - A cookie header is read as bytes: another cookie of the host may hold bytes that are not ASCII.
 - Every API error is an `ApiError` from `crates/adapters/src/http/error.rs`, with a stable `ErrorCode`. A code is never renamed.
@@ -83,8 +88,11 @@ paths:
 - Rules are tested in `domain` with unit and property tests, without IO.
 - Use cases are tested against real Postgres with `#[sqlx::test]`, a fake clock and a fake identity. There is no in-memory storage fake.
 - The fake identity adapter sits behind the compile-time feature `fake-identity`, which the release image is built without; CI probes the built image.
-  `just check-rust` lints and tests with every feature. A test that signs in through the fake route is gated on the feature: the whole file with `#![cfg(feature = "fake-identity")]`,
+  `just check-rust` lints and tests with every feature. A test that signs in through the fake route is gated on the feature: its whole module with `#[cfg(feature = "fake-identity")]` on the `mod` line,
   or the one test and its helpers with `#[cfg(feature = "fake-identity")]`. `just check-rust` also lints without the feature, which finds a helper left ungated.
 - A use-case test passes its own fake clock; it never sleeps and never reads the machine's time.
-- The router is tested in-process with `tower::ServiceExt::oneshot`, as in `crates/adapters/tests/http.rs`.
+- The adapters' integration tests are modules of one binary, `crates/adapters/tests/integration`, and share `support.rs`;
+  the fake sign-in helpers are in `fake_sign_in.rs`, gated on the feature.
+- The router is tested in-process with `tower::ServiceExt::oneshot`, as in `crates/adapters/tests/integration/http.rs`.
+- An operation of spec rule 4.6.1 has an entry in the table of `tests/integration/openapi_walk.rs`, with who may call it.
 - Check that a new test can fail: break the code it guards once, and see it go red.
