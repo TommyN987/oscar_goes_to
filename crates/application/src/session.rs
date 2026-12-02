@@ -37,7 +37,9 @@ pub async fn sign_in<S: PlayerStore + SessionStore>(
     storage: &S,
     clock: &dyn Clock,
 ) -> Result<SessionToken, SignInError> {
-    let identity = VerifiedIdentity::from_claims(claims)?;
+    let identity = VerifiedIdentity::from_claims(claims).inspect_err(|_| {
+        tracing::info!("the provider has not verified the email, so nobody is signed in");
+    })?;
     let token = SessionToken::generate().inspect_err(|error| {
         tracing::error!(error = error as &dyn Error, "no session token could be generated");
     })?;

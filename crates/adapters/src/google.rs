@@ -145,8 +145,9 @@ impl fmt::Debug for SignInAttempt {
 pub enum GoogleRefusal {
     #[error("the call to Google failed")]
     Call(#[source] reqwest::Error),
-    #[error("Google's token endpoint refused the code with {0}")]
-    CodeRefused(StatusCode),
+    /// `error` is the OAuth error code Google gave, such as `invalid_grant` or `invalid_client`.
+    #[error("Google's token endpoint refused the code with {status} and the OAuth error {error:?}")]
+    CodeRefused { status: StatusCode, error: Option<String> },
     #[error("Google's key endpoint answered {0}")]
     KeysUnavailable(StatusCode),
     #[error(transparent)]
@@ -252,7 +253,14 @@ impl GoogleSignIn {
             .send()
             .await?;
         if !response.status().is_success() {
-            return Err(GoogleRefusal::CodeRefused(response.status()));
+            /// RFC 6749's error answer. Only the code is kept: the description is free text.
+            #[derive(Deserialize)]
+            struct OAuthError {
+                error: String,
+            }
+            let status = response.status();
+            let error = response.json::<OAuthError>().await.ok().map(|answer| answer.error);
+            return Err(GoogleRefusal::CodeRefused { status, error });
         }
         Ok(response.json::<TokenResponse>().await?.id_token)
     }

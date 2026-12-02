@@ -144,7 +144,7 @@ export interface components {
          * @description A stable, machine-readable error code. Clients branch on it, so a code is never renamed.
          * @enum {string}
          */
-        ErrorCode: "not_found" | "payload_too_large" | "database_unavailable" | "not_signed_in" | "internal" | "origin_refused" | "json_required" | "invalid_body" | "method_not_allowed" | "unverified_email" | "sign_in_unavailable";
+        ErrorCode: "not_found" | "payload_too_large" | "database_unavailable" | "not_signed_in" | "internal" | "origin_refused" | "json_required" | "invalid_body" | "method_not_allowed" | "sign_in_unavailable";
         Liveness: {
             /** @example ok */
             status: string;

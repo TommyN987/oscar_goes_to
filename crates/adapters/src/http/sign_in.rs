@@ -18,13 +18,19 @@ use crate::google::{GoogleSignIn, SignInAttempt};
 
 /// A path on this origin for a sign-in to end on (spec rule 3.1.7).
 ///
-/// Invariant: it starts with a `/` that no `/` or `\` follows, so no browser reads it as another host,
-/// and it holds visible ASCII only, so it fits a header unchanged and no browser strips a character from it.
+/// Invariant: it starts with a `/` that no `/` or `\` follows, so no browser reads it as another host;
+/// it holds visible ASCII only, so it fits a header unchanged and no browser strips a character from it;
+/// and it is at most `MAX_BYTES` long, so the attempt cookie stays well under a browser's 4 KB.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReturnPath(String);
 
 impl ReturnPath {
+    const MAX_BYTES: usize = 512;
+
     pub fn parse(candidate: &str) -> Option<Self> {
+        if candidate.len() > Self::MAX_BYTES {
+            return None;
+        }
         let rest = candidate.strip_prefix('/')?;
         let leaves_the_origin = rest.starts_with('/') || rest.starts_with('\\');
         let visible_ascii = candidate.bytes().all(|byte| byte.is_ascii_graphic());

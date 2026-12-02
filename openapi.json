@@ -343,7 +343,6 @@
           "json_required",
           "invalid_body",
           "method_not_allowed",
-          "unverified_email",
           "sign_in_unavailable"
         ]
       },

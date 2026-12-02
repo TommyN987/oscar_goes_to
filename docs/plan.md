@@ -38,7 +38,7 @@ It adds no requirement: a rule's text and done-condition live in `docs/spec/`.
 ## Decisions taken with the plan
 
 All were proposed by Claude and accepted by Tommy on 2026-11-20, except D5, D10 and D12, which are Tommy's rulings; D14 was accepted the same day, after P2's first commit, D16 to D18 before P3.1, and D19 to D21 before P3.2.
-D22 is Tommy's ruling of 2026-11-21, after the review of P3.2. D23 to D25 were accepted on 2026-12-02, before P3.3.
+D22 is Tommy's ruling of 2026-11-21, after the review of P3.2. D23 to D25 were accepted on 2026-12-02, before P3.3, and D26, D27 and the amendment of D20 the same day, before P3.4.
 
 | # | Decision | Recorded in |
 |---|---|---|
@@ -121,13 +121,13 @@ Needs P2.5 and P1.2.
 | P3.2 | MUST | Sessions on the fake identity adapter. Operations: who am I, sign out | 3.2.1–3.2.4, 3.4.1, 3.4.2, 2.2.3, 2.3.5 | P3.1 | A session is valid on day 89 and refused on day 91; the release image returns 404 on the fake route; at a fake collector, one request's HTTP, use-case and SQL spans nest in one trace |
 | P3.3 | MUST | Request guards and the OpenAPI walk | 3.2.6, 3.3.2, 4.6.2, 6.4.1 | P3.2; [review of P3.2](reviews/p3.2-sessions.md): 6.1, 6.2, 6.6, 6.8 | One test walks `openapi.json`: 401 without a cookie, every mutation refuses a form post and a foreign-origin post, every error references the shared shape, and no operation falls outside the 4.6.1 list |
 | P3.4 | MUST | Google adapter. Operations: start sign-in, sign-in callback | 3.1.1, 3.1.2, 3.1.4, 3.1.7, 2.3.6 | P3.2; Google's discovery document (D26); [review of P3.2](reviews/p3.2-sessions.md): 2.4, 6.3, 6.4 | Five token tests, a wrong `state` and three failure paths are refused against an in-process issuer; the release image redirects to Google |
-| P3.5.1 | MUST | Sign-in page, failure messages, self-hosted fonts | 3.1.6, 4.5.1, 4.8.1.1–4.8.1.4, 4.8.10.2, 4.8.10.4, 6.4.4, 4.7.2 | P3.4, O2; [review of P3.2](reviews/p3.2-sessions.md): 6.7, 7.1 | A signed-out visit to any page ends there, and returns to that page after sign-in |
+| P3.5.1 | MUST | Sign-in page, failure messages, self-hosted fonts | 3.1.6, 4.5.1, 4.8.1.1–4.8.1.4, 4.8.10.2, 4.8.10.4, 6.4.4, 4.7.2 | P3.4, O2; [review of P3.2](reviews/p3.2-sessions.md): 6.7, 7.1; [review of P3.4](reviews/p3.4-google-adapter.md): 2.7 | A signed-out visit to any page ends there, and returns to that page after sign-in |
 | P3.5.2 | MUST | Name step. Operation: set display name | 3.1.3, 1.6.2, 4.5.2, 4.8.2.1–4.8.2.5 | P3.5.1, D7 | A duplicate differing only in case shows "That name is taken. Try another.", and the field keeps the typed value |
 | P3.6 | MUST | End-to-end harness and page registry | 2.3.4, 6.2.1, 6.2.2, 6.3.1, 4.7.5, 4.7.3, 2.7.6, 6.5.6, 2.7.2 | P3.5.1; [review of P3.2](reviews/p3.2-sessions.md): 6.9 | A sign-in journey passes in three browsers; every registered page passes at 360, 768 and 1280 with no serious scan issue; exported spans hold no email, cookie or token; a test reads one request's trace back from the local Grafana stack and finds the HTTP, use-case and SQL levels |
 | P3.7 | MUST | Settings and deletion. Operation: delete my account | 1.6.6, 3.5.2, 4.5.7, 4.8.9.1–4.8.9.4 | P3.5.2 | After deletion no row references the player, and the old cookie is refused |
 | P3.8 | MUST | Admin players. Operations: list players, remove a player | 1.6.7, 3.5.3, 4.8.8.1–4.8.8.3, 3.1.5, 4.8.10.3, 3.2.5, 3.3.3 | P3.3, P3.7; [review of P3.2](reviews/p3.2-sessions.md): 6.4 | A removed player's next sign-in ends on the refusal page and their old cookie is refused, the admin's own row has no Remove action, and the walk with a player's session gets 403 from every admin operation |
 | P3.9 | SHOULD | Session purge, rate limits, blocked list, Google button branding. Operation: list blocked accounts | 3.2.7, 6.5.3, 4.8.8.4, 4.8.1.5 | P3.8; [review of P3.2](reviews/p3.2-sessions.md): 6.5 | Each rule's own done-condition |
-| P3.10 | MUST | Google sign-in on the deployed app | 3.1.8, 3.4.3, 1.6.3, 3.3.4 | Tommy: OAuth client, consent screen, a bootstrap run that also stores `ADMIN_EMAILS` (D21) | An account on no test list signs in and stays signed in after a redeploy; Tommy observes that an address in `ADMIN_EMAILS` is an admin on the deployed app, and that a redeploy without it is not (D22); the workflow passes a digest |
+| P3.10 | MUST | Google sign-in on the deployed app | 3.1.8, 3.4.3, 1.6.3, 3.3.4 | Tommy: OAuth client, consent screen, a bootstrap run that also stores `ADMIN_EMAILS` (D21); [review of P3.4](reviews/p3.4-google-adapter.md): 2.9 | An account on no test list signs in and stays signed in after a redeploy; Tommy observes that an address in `ADMIN_EMAILS` is an admin on the deployed app, and that a redeploy without it is not (D22); the workflow passes a digest |
 | P3.11 | MUST | Privacy note | 3.5.4, 4.8.11.1 | none; P3.5.1 links to it | Its three claims match rules 3.5.1, 1.2.6 and 4.8.9.4 |
 
 - Rule 3.3.1 moved from P3.2 to P8.1 before P3.2 was built, with Tommy's approval: its done-condition names the record-result use case.
@@ -147,6 +147,8 @@ Needs P2.5 and P1.2.
     Rule 4.8.10.3, the refusal page's screen, is "covered by 3.1.5", so it left P3.5.1 for P3.8 with it.
   - **3.1.6** went to P3.5.1, which renders the failure messages (4.8.10.2). P3.4 proves the three redirects that carry each reason in `failure`.
 - No item builds an `IdentityProvider` trait (D20, amended at P3.4).
+- The sign-in callback changes state on a GET, because Google's redirect is one (rule 3.1.1); rule 3.2.6's checks cover only methods that are not safe.
+  Its own guard is the `state` it must match in the `__Host-sign-in` cookie, which no other site can set, so a forged callback signs nobody in.
 - P3.4 does not need Tommy's OAuth client: its tests run against an in-process issuer, and without the client sign-in answers 503 (D27). Only P3.10 waits for the client.
 - P3.1 stores `DisplayName::uniqueness_key` in its own column under a unique index; Postgres never lowercases a name itself (D13).
 - Rule 1.6.5 moved from P3.1 to P4.4 while P3.1 was built, with Tommy's approval: its done-condition needs a sign-in and two seasons,
