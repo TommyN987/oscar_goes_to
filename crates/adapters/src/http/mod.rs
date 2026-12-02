@@ -5,6 +5,8 @@ mod error;
 #[cfg(feature = "fake-identity")]
 mod fake_identity;
 mod health;
+mod json_body;
+mod mutation_guard;
 mod request_telemetry;
 mod security_headers;
 mod session;
@@ -15,11 +17,10 @@ use std::sync::Arc;
 use application::admin_emails::AdminEmails;
 use application::clock::Clock;
 use axum::Router;
-use axum::extract::FromRef;
+use axum::extract::DefaultBodyLimit;
 use axum::http::HeaderValue;
 use axum::http::header::CACHE_CONTROL;
 use axum::middleware;
-use sqlx::PgPool;
 use tower_http::set_header::SetResponseHeaderLayer;
 use utoipa::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
@@ -31,36 +32,36 @@ pub use spa::Spa;
 /// Every body the API takes is a few fields of JSON.
 pub const MAX_REQUEST_BODY_BYTES: usize = 16 * 1024;
 
+use crate::config::CanonicalOrigin;
 use crate::postgres::PostgresStorage;
 use crate::telemetry::Telemetry;
 
 /// An API answer may depend on the session cookie, or set it, so no cache between server and browser keeps one.
 const NEVER_STORE: HeaderValue = HeaderValue::from_static("no-store");
 
-/// What the API operations work with: storage, the clock, and who the configuration names an admin.
+/// What the API operations work with: storage, the clock, who the configuration names an admin,
+/// and the origin a mutation must come from.
 #[derive(Clone)]
 pub struct ApiState {
-    database: PgPool,
     storage: PostgresStorage,
     clock: Arc<dyn Clock>,
     admin_emails: Arc<AdminEmails>,
+    canonical_origin: Arc<CanonicalOrigin>,
 }
 
 impl ApiState {
-    pub fn new(database: PgPool, clock: Arc<dyn Clock>, admin_emails: AdminEmails) -> Self {
+    pub fn new(
+        storage: PostgresStorage,
+        clock: Arc<dyn Clock>,
+        admin_emails: AdminEmails,
+        canonical_origin: CanonicalOrigin,
+    ) -> Self {
         Self {
-            storage: PostgresStorage::new(database.clone()),
-            database,
+            storage,
             clock,
             admin_emails: Arc::new(admin_emails),
+            canonical_origin: Arc::new(canonical_origin),
         }
-    }
-}
-
-/// The health operations ask the pool itself whether the database answers.
-impl FromRef<ApiState> for PgPool {
-    fn from_ref(state: &ApiState) -> Self {
-        state.database.clone()
     }
 }
 
@@ -92,13 +93,21 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
 
 /// The application's router.
 ///
-/// Unknown `/api/*` paths answer with a JSON 404, and no cache may store any `/api` answer.
+/// Unknown `/api/*` paths answer with a JSON 404, a method an operation does not take with a JSON 405,
+/// and no cache may store any `/api` answer.
+/// An `/api` mutation must come from the canonical origin with a JSON body (spec rule 3.2.6).
 /// With a `spa`, every other path serves a file from it, or its shell (spec rule 2.4.2).
 /// A request with an oversize body is refused (spec rule 6.5.2), every request is recorded through
 /// `telemetry`, and every response carries the security headers (spec rule 6.5.1).
 pub fn router(spa: Option<Spa>, state: ApiState, telemetry: Telemetry) -> Router {
     let (api, _) = api().split_for_parts();
     let api = api
+        .method_not_allowed_fallback(error::unsupported_method)
+        .layer(DefaultBodyLimit::max(MAX_REQUEST_BODY_BYTES))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            mutation_guard::refuse_foreign_or_non_json_mutation,
+        ))
         .with_state(state)
         .layer(SetResponseHeaderLayer::overriding(CACHE_CONTROL, NEVER_STORE));
     let routes = match spa {

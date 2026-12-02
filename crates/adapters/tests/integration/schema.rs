@@ -1,15 +1,11 @@
 //! The schema the migrations build, probed with direct SQL.
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "a test fails by panicking, in its helper functions too"
-)]
 
 use std::fmt::Debug;
-use std::fs;
 
 use adapters::postgres;
 use sqlx::PgPool;
+
+use crate::support::migration_file_versions;
 
 /// The version of every migration the database records as applied, with the time it was applied.
 async fn applied_migrations(database: &PgPool) -> Vec<(i64, String)> {
@@ -17,18 +13,6 @@ async fn applied_migrations(database: &PgPool) -> Vec<(i64, String)> {
         .fetch_all(database)
         .await
         .unwrap()
-}
-
-/// The versions of the migration files, which are named `<version>_<description>.sql`.
-fn migration_file_versions() -> Vec<i64> {
-    let mut versions: Vec<i64> = fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/migrations"))
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .filter(|file_name| file_name.ends_with(".sql"))
-        .map(|file_name| file_name.split_once('_').unwrap().0.parse().unwrap())
-        .collect();
-    versions.sort_unstable();
-    versions
 }
 
 #[sqlx::test(migrations = false)]

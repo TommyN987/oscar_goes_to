@@ -107,12 +107,62 @@
         "summary": "Sign out",
         "description": "Ends every session of the signed-in player, on every device (spec rule 3.2.5).",
         "operationId": "sign_out",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyObject"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "204": {
             "description": "The player is signed out everywhere."
           },
+          "400": {
+            "description": "The body cannot be read as this operation's input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The request carries no live session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request did not come from the app.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not declared as JSON.",
             "content": {
               "application/json": {
                 "schema": {
@@ -152,6 +202,10 @@
           }
         }
       },
+      "EmptyObject": {
+        "type": "object",
+        "description": "The body of a mutation that takes no input. Rule 3.2.6 asks every mutation for a JSON body:\na client sends `{}`, and a field it adds is ignored."
+      },
       "ErrorCode": {
         "type": "string",
         "description": "A stable, machine-readable error code. Clients branch on it, so a code is never renamed.",
@@ -160,7 +214,11 @@
           "payload_too_large",
           "database_unavailable",
           "not_signed_in",
-          "internal"
+          "internal",
+          "origin_refused",
+          "json_required",
+          "invalid_body",
+          "method_not_allowed"
         ]
       },
       "Liveness": {

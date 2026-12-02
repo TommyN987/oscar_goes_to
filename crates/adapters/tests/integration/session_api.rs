@@ -1,67 +1,20 @@
 //! The session operations through the router, signed in through the fake identity route.
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "a test fails by panicking, in its helper functions too"
-)]
-#![cfg(feature = "fake-identity")]
 
-use std::sync::Arc;
-
-use adapters::clock::SystemClock;
-use adapters::http::{ApiState, openapi, router};
+use adapters::http::{openapi, router};
 use adapters::telemetry::Telemetry;
 use application::admin_emails::AdminEmails;
 use axum::Router;
 use axum::body::Body;
-use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, COOKIE, SET_COOKIE};
+use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, COOKIE, ORIGIN};
 use axum::http::{Request, Response, StatusCode};
-use http_body_util::BodyExt;
 use serde_json::json;
 use sqlx::PgPool;
-use tower::ServiceExt;
 
-const FAKE_SIGN_IN: &str = "/api/fake-identity/sign-in";
+use crate::fake_sign_in::{FAKE_SIGN_IN, cookie_of, set_cookie, sign_in_as_pat, signed_in_cookie};
+use crate::support::{APP_ORIGIN, app, body_json, send, state_with_admins};
 
 fn app_with_admins(database: PgPool, admin_emails: AdminEmails) -> Router {
-    let state = ApiState::new(database, Arc::new(SystemClock), admin_emails);
-    router(None, state, Telemetry::disabled())
-}
-
-fn app(database: PgPool) -> Router {
-    app_with_admins(database, AdminEmails::none())
-}
-
-async fn send(app: &Router, request: Request<Body>) -> Response<Body> {
-    app.clone().oneshot(request).await.unwrap()
-}
-
-/// Signs in as Pat through the fake identity route, presenting `cookie` if there is one.
-async fn sign_in_as_pat(app: &Router, cookie: Option<&str>) -> Response<Body> {
-    let mut request = Request::post(FAKE_SIGN_IN).header(CONTENT_TYPE, "application/json");
-    if let Some(cookie) = cookie {
-        request = request.header(COOKIE, cookie);
-    }
-    let body = json!({ "subject": "subject-pat", "email": "pat@example.com", "name": "Pat Player" });
-    send(app, request.body(Body::from(body.to_string())).unwrap()).await
-}
-
-fn set_cookie(response: &Response<Body>) -> &str {
-    response
-        .headers()
-        .get(SET_COOKIE)
-        .expect("the response sets a cookie")
-        .to_str()
-        .unwrap()
-}
-
-/// The `name=value` a browser would send back after `response`.
-fn cookie_of(response: &Response<Body>) -> String {
-    set_cookie(response).split(';').next().unwrap().to_owned()
-}
-
-async fn signed_in_cookie(app: &Router) -> String {
-    cookie_of(&sign_in_as_pat(app, None).await)
+    router(None, state_with_admins(database, admin_emails), Telemetry::disabled())
 }
 
 async fn who_am_i(app: &Router, cookie: Option<&str>) -> Response<Body> {
@@ -73,16 +26,13 @@ async fn who_am_i(app: &Router, cookie: Option<&str>) -> Response<Body> {
 }
 
 async fn sign_out(app: &Router, cookie: Option<&str>) -> Response<Body> {
-    let mut request = Request::post("/api/session/sign-out");
+    let mut request = Request::post("/api/session/sign-out")
+        .header(ORIGIN, APP_ORIGIN)
+        .header(CONTENT_TYPE, "application/json");
     if let Some(cookie) = cookie {
         request = request.header(COOKIE, cookie);
     }
-    send(app, request.body(Body::empty()).unwrap()).await
-}
-
-async fn body_json(response: Response<Body>) -> serde_json::Value {
-    let bytes = response.into_body().collect().await.unwrap().to_bytes();
-    serde_json::from_slice(&bytes).unwrap()
+    send(app, request.body(Body::from("{}")).unwrap()).await
 }
 
 #[sqlx::test]
@@ -307,7 +257,7 @@ fn rule_4_6_1_the_fake_identity_route_is_not_an_api_operation() {
 /// The probe proves the route's absence only if it asks for the path the route really has.
 #[test]
 fn rule_2_3_5_the_image_probe_asks_for_the_fake_sign_in_by_its_real_path() {
-    let probe = include_str!("../../../scripts/smoke-image.sh");
+    let probe = include_str!("../../../../scripts/smoke-image.sh");
 
     assert!(probe.contains(&format!("localhost:$port{FAKE_SIGN_IN}\"")));
 }

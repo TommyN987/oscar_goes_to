@@ -1,42 +1,14 @@
 //! The session use cases on real Postgres, with a clock the test sets.
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "a test fails by panicking, in its helper functions too"
-)]
-
-use std::sync::Mutex;
 
 use adapters::postgres::PostgresStorage;
 use application::actor::Actor;
 use application::admin_emails::AdminEmails;
-use application::clock::Clock;
 use application::session::{SignOutError, authenticate, sign_in, sign_out};
 use application::session_token::SessionToken;
 use domain::player::{DisplayName, IdentityClaims, Player, PlayerName, VerifiedIdentity};
-use domain::time::UtcInstant;
 use sqlx::PgPool;
 
-const DAY_MILLIS: i64 = 24 * 60 * 60 * 1000;
-
-/// A clock that shows the day the test last set.
-struct FakeClock(Mutex<UtcInstant>);
-
-impl FakeClock {
-    fn on_day(day: i64) -> Self {
-        Self(Mutex::new(UtcInstant::from_millis_since_epoch(day * DAY_MILLIS)))
-    }
-
-    fn go_to_day(&self, day: i64) {
-        *self.0.lock().unwrap() = UtcInstant::from_millis_since_epoch(day * DAY_MILLIS);
-    }
-}
-
-impl Clock for FakeClock {
-    fn now(&self) -> UtcInstant {
-        *self.0.lock().unwrap()
-    }
-}
+use crate::support::FakeClock;
 
 fn identity(subject: &str, email: &str) -> VerifiedIdentity {
     VerifiedIdentity::from_claims(IdentityClaims {

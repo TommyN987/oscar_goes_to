@@ -4,7 +4,6 @@
 //! (spec rule 3.4.1). It is no API operation, so `openapi.json` never lists it (spec rule 4.6.1).
 
 use application::session;
-use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use domain::player::{IdentityClaims, VerifiedIdentity};
@@ -12,6 +11,7 @@ use serde::Deserialize;
 
 use super::ApiState;
 use super::error::ApiError;
+use super::json_body::ApiJson;
 use super::session::{SetCookie, presented_token, session_cookie};
 
 /// Where the route sits under `/api`. `scripts/smoke-image.sh` probes the same path on the release image.
@@ -32,7 +32,7 @@ pub struct ChosenIdentity {
 pub async fn sign_in(
     State(state): State<ApiState>,
     headers: HeaderMap,
-    Json(chosen): Json<ChosenIdentity>,
+    ApiJson(chosen): ApiJson<ChosenIdentity>,
 ) -> Result<(StatusCode, SetCookie), ApiError> {
     let identity = VerifiedIdentity::from_claims(IdentityClaims {
         subject: chosen.subject,

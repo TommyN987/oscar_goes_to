@@ -1,10 +1,5 @@
 //! The binary as a process, exporting to a fake OTLP collector:
 //! what SIGTERM does to a request in flight, and what ties an exported log record to its trace.
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "a test fails by panicking, in its helper functions too"
-)]
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -16,6 +11,8 @@ use std::time::{Duration, Instant};
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{AssertSqlSafe, ConnectOptions, Connection, PgConnection};
 use tokio::runtime::Runtime;
+
+use crate::support::{APP_ORIGIN, migration_file_versions};
 
 /// One OTLP export the collector received.
 struct Export {
@@ -281,6 +278,7 @@ impl Server {
         let process = Command::new(env!("CARGO_BIN_EXE_gold-ballot"))
             .env("PORT", port.to_string())
             .env("DATABASE_URL", database_url)
+            .env("CANONICAL_ORIGIN", APP_ORIGIN)
             .env("OTEL_EXPORTER_OTLP_ENDPOINT", &collector.endpoint)
             .env("TELEMETRY_FLUSH_EACH_REQUEST", "true")
             .env_remove("SPA_DIR")
@@ -424,20 +422,6 @@ fn applied_migration_count(database_url: &str) -> usize {
     count.try_into().unwrap()
 }
 
-fn migration_file_count() -> usize {
-    std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/migrations"))
-        .unwrap()
-        .filter(|entry| {
-            entry
-                .as_ref()
-                .unwrap()
-                .path()
-                .extension()
-                .is_some_and(|extension| extension == "sql")
-        })
-        .count()
-}
-
 /// Needs the Postgres named by `DATABASE_URL`, like the other tests.
 #[test]
 fn rule_2_4_6_a_start_applies_every_pending_migration_before_it_serves() {
@@ -447,8 +431,11 @@ fn rule_2_4_6_a_start_applies_every_pending_migration_before_it_serves() {
     // `start_on` returns with the server's first answer.
     let _server = Server::start_on(&collector, &empty_database.url());
 
-    assert_eq!(applied_migration_count(&empty_database.url()), migration_file_count());
-    assert!(migration_file_count() > 0);
+    assert_eq!(
+        applied_migration_count(&empty_database.url()),
+        migration_file_versions().len()
+    );
+    assert!(!migration_file_versions().is_empty());
 }
 
 /// Needs the Postgres named by `DATABASE_URL`, like the other tests.
@@ -551,7 +538,7 @@ fn rule_2_7_2_a_request_nests_an_http_a_use_case_and_a_sql_span() {
         .request(
             "POST",
             "/api/fake-identity/sign-in",
-            &[("Content-Type", "application/json")],
+            &[("Origin", APP_ORIGIN), ("Content-Type", "application/json")],
             r#"{"subject":"subject-pat","email":"pat@example.com","name":"Pat Player"}"#,
         )
         .unwrap();
@@ -599,7 +586,7 @@ fn a_storage_failure_is_logged_once_and_marks_the_sql_span_that_failed() {
         .request(
             "POST",
             "/api/fake-identity/sign-in",
-            &[("Content-Type", "application/json")],
+            &[("Origin", APP_ORIGIN), ("Content-Type", "application/json")],
             r#"{"subject":"subject-pat","email":"pat@example.com","name":"Pat Player"}"#,
         )
         .unwrap();

@@ -14,6 +14,7 @@ use utoipa::ToSchema;
 
 use super::ApiState;
 use super::error::ApiError;
+use super::json_body::{ApiJson, EmptyObject};
 
 // The cookie's name and its fixed attributes are macros, not constants, so that `concat!` can put them
 // into the cookie that clears a session, which is then checked when the server is compiled.
@@ -129,6 +130,21 @@ impl FromRequestParts<ApiState> for RequestActor {
     }
 }
 
+/// A request with a live session, refused with 401 otherwise. A mutation takes it before its body,
+/// so a missing session outranks a malformed body (spec rule 3.3.2). The use case still decides what the
+/// actor may do.
+pub struct SignedInActor(pub Actor);
+
+impl FromRequestParts<ApiState> for SignedInActor {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &ApiState) -> Result<Self, Self::Rejection> {
+        let RequestActor(actor) = RequestActor::from_request_parts(parts, state).await?;
+        actor.require_player()?;
+        Ok(Self(actor))
+    }
+}
+
 /// The signed-in player, as only that player sees themself.
 #[derive(Serialize, ToSchema)]
 pub struct WhoAmI {
@@ -183,15 +199,21 @@ pub async fn who_am_i(RequestActor(actor): RequestActor) -> Result<Json<WhoAmI>,
     path = "/session/sign-out",
     operation_id = "sign_out",
     tag = "session",
+    request_body = EmptyObject,
     responses(
         (status = NO_CONTENT, description = "The player is signed out everywhere."),
+        (status = BAD_REQUEST, description = "The body cannot be read as this operation's input.", body = ApiError),
         (status = UNAUTHORIZED, description = "The request carries no live session.", body = ApiError),
+        (status = FORBIDDEN, description = "The request did not come from the app.", body = ApiError),
+        (status = PAYLOAD_TOO_LARGE, description = "The body is too large.", body = ApiError),
+        (status = UNSUPPORTED_MEDIA_TYPE, description = "The body is not declared as JSON.", body = ApiError),
         (status = INTERNAL_SERVER_ERROR, description = "The server failed.", body = ApiError),
     )
 )]
 pub async fn sign_out(
     State(state): State<ApiState>,
-    RequestActor(actor): RequestActor,
+    SignedInActor(actor): SignedInActor,
+    ApiJson(EmptyObject {}): ApiJson<EmptyObject>,
 ) -> Result<(StatusCode, SetCookie), ApiError> {
     session::sign_out(&actor, &state.storage).await?;
     Ok((StatusCode::NO_CONTENT, [(SET_COOKIE, CLEARED_SESSION_COOKIE)]))
