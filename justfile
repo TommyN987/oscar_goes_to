@@ -3,6 +3,9 @@
 # The local backend port. The Vite dev proxy in frontend/vite.config.ts points at it.
 backend_port := "8080"
 
+# Where the browser loads the app in development: the Vite dev server, which proxies /api to the backend.
+dev_origin := "http://localhost:5173"
+
 # The local Postgres that `just up` starts, unless the environment names another database.
 export DATABASE_URL := env("DATABASE_URL", "postgres://gold_ballot:gold_ballot@localhost:5432/gold_ballot")
 
@@ -18,6 +21,9 @@ image := "gold-ballot"
 service := "gold-ballot"
 region := "europe-west1"
 runtime_account := "gold-ballot-run"
+# The service's primary URL, which gcloud reports as `status.url`. Cloud Run also answers on a second URL,
+# from which every mutation is refused (spec rule 3.2.6). Plan item P7.1 replaces it with the domain.
+canonical_origin := "https://gold-ballot-fb6vzzp42a-ew.a.run.app"
 database_url_secret := "database-url"
 otlp_endpoint_secret := "otlp-endpoint"
 otlp_headers_secret := "otlp-headers"
@@ -45,7 +51,7 @@ dev: dev-backend dev-frontend
 # Run the API on its own, restarting on change. It exports telemetry to the local Grafana stack,
 # and it is built with fake identity, so sign-in needs no Google (spec rule 2.2.3).
 dev-backend: up
-    PORT={{ backend_port }} OTEL_EXPORTER_OTLP_ENDPOINT={{ local_otlp_endpoint }} cargo watch --watch crates --exec 'run --package adapters --features fake-identity --bin gold-ballot'
+    PORT={{ backend_port }} CANONICAL_ORIGIN={{ dev_origin }} OTEL_EXPORTER_OTLP_ENDPOINT={{ local_otlp_endpoint }} cargo watch --watch crates --exec 'run --package adapters --features fake-identity --bin gold-ballot'
 
 # Run the Vite dev server, which proxies /api to the backend.
 dev-frontend:
@@ -132,6 +138,7 @@ deploy image_ref:
         --max-instances=1 \
         --min-instances=0 \
         --cpu-throttling \
+        --update-env-vars=CANONICAL_ORIGIN={{ canonical_origin }} \
         --set-secrets=DATABASE_URL={{ database_url_secret }}:latest,OTEL_EXPORTER_OTLP_ENDPOINT={{ otlp_endpoint_secret }}:latest,OTEL_EXPORTER_OTLP_HEADERS={{ otlp_headers_secret }}:latest \
         --quiet
     gcloud run services update-traffic {{ service }} --region={{ region }} --to-latest --quiet

@@ -9,7 +9,7 @@ use std::sync::Arc;
 use adapters::clock::SystemClock;
 use adapters::config::ServerConfig;
 use adapters::http::{self, ApiState, Spa};
-use adapters::postgres;
+use adapters::postgres::{self, PostgresStorage};
 use adapters::telemetry::Telemetry;
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
@@ -62,7 +62,12 @@ async fn serve_until_shutdown(config: ServerConfig, telemetry: Telemetry) -> Res
         shutdown_signals().map_err(|error| format!("cannot listen for the shutdown signals: {error}"))?;
     let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::UNSPECIFIED, config.port))).await?;
     tracing::info!(port = config.port, "listening");
-    let state = ApiState::new(database.clone(), Arc::new(SystemClock), config.admin_emails);
+    let state = ApiState::new(
+        PostgresStorage::new(database.clone()),
+        Arc::new(SystemClock),
+        config.admin_emails,
+        config.canonical_origin,
+    );
     axum::serve(listener, http::router(spa, state, telemetry))
         .with_graceful_shutdown(shutdown_requested)
         .await?;

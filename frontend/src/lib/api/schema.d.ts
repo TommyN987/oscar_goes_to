@@ -93,10 +93,15 @@ export interface components {
             message: string;
         };
         /**
+         * @description The body of a mutation that takes no input. Rule 3.2.6 asks every mutation for a JSON body:
+         *     a client sends `{}`, and a field it adds is ignored.
+         */
+        EmptyObject: Record<string, never>;
+        /**
          * @description A stable, machine-readable error code. Clients branch on it, so a code is never renamed.
          * @enum {string}
          */
-        ErrorCode: "not_found" | "payload_too_large" | "database_unavailable" | "not_signed_in" | "internal";
+        ErrorCode: "not_found" | "payload_too_large" | "database_unavailable" | "not_signed_in" | "internal" | "origin_refused" | "json_required" | "invalid_body" | "method_not_allowed";
         Liveness: {
             /** @example ok */
             status: string;
@@ -213,7 +218,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmptyObject"];
+            };
+        };
         responses: {
             /** @description The player is signed out everywhere. */
             204: {
@@ -222,8 +231,44 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description The body cannot be read as this operation's input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description The request carries no live session. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The request did not come from the app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The body is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The body is not declared as JSON. */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };

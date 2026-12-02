@@ -1,0 +1,19 @@
+//! Every test of the adapters crate that needs more than one module: the router, the binary as a process,
+//! the schema and the session use cases. One binary, so that its helpers are written once, in `support`.
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "a test fails by panicking, in its helper functions too"
+)]
+
+#[cfg(feature = "fake-identity")]
+mod fake_sign_in;
+mod http;
+mod openapi_walk;
+mod process;
+mod request_guards;
+mod schema;
+#[cfg(feature = "fake-identity")]
+mod session_api;
+mod sessions;
+mod support;

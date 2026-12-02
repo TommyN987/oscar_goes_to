@@ -18,6 +18,14 @@ pub enum ErrorCode {
     DatabaseUnavailable,
     NotSignedIn,
     Internal,
+    /// A mutation came from a page of another origin, or from no page at all (spec rule 3.2.6).
+    OriginRefused,
+    /// A mutation's body was not declared as JSON (spec rule 3.2.6).
+    JsonRequired,
+    /// A body declared as JSON is not what the operation takes.
+    InvalidBody,
+    /// The path is an operation's, but the method is not.
+    MethodNotAllowed,
 }
 
 impl ErrorCode {
@@ -28,6 +36,10 @@ impl ErrorCode {
             Self::DatabaseUnavailable => StatusCode::SERVICE_UNAVAILABLE,
             Self::NotSignedIn => StatusCode::UNAUTHORIZED,
             Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::OriginRefused => StatusCode::FORBIDDEN,
+            Self::JsonRequired => StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            Self::InvalidBody => StatusCode::BAD_REQUEST,
+            Self::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
         }
     }
 }
@@ -44,6 +56,11 @@ impl ApiError {
             code,
             message: message.into(),
         }
+    }
+
+    /// Refuses a body larger than any operation takes, whether its length was declared or found while reading.
+    pub fn payload_too_large() -> Self {
+        Self::new(ErrorCode::PayloadTooLarge, "The request body is too large.")
     }
 }
 
@@ -63,6 +80,7 @@ impl From<NotSignedIn> for ApiError {
 }
 
 /// The storage adapter has logged the cause; the client learns only that the failure is not its own.
+/// A pool timeout is a storage failure too, so it answers 500; only readiness answers 503 (plan decision D25).
 impl From<StorageError> for ApiError {
     fn from(_: StorageError) -> Self {
         Self::new(ErrorCode::Internal, SERVER_FAILED)
@@ -91,4 +109,9 @@ impl From<SignOutError> for ApiError {
 /// Answers any `/api` path that is not an operation (spec rule 2.4.2).
 pub async fn unknown_operation() -> ApiError {
     ApiError::new(ErrorCode::NotFound, "No such API operation.")
+}
+
+/// Answers an operation's path called with a method it does not take, in the shared shape (spec rule 6.4.1).
+pub async fn unsupported_method() -> ApiError {
+    ApiError::new(ErrorCode::MethodNotAllowed, "This operation does not take that method.")
 }
