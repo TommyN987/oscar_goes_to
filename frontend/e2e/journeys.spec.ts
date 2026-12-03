@@ -1,0 +1,112 @@
+import {
+	chooseName,
+	expect,
+	newAccount,
+	returnToFromButton,
+	sameOrigin,
+	signIn,
+	test
+} from './support.ts';
+
+const nameStep = 'What should we call you?';
+const signedOut = 'You’ve been signed out. Sign in to pick up where you left off.';
+
+// The player has a name, so only the return path brings them back to the name step: home is where they would go.
+test('rule 4.5.1: a signed-out visit ends on sign-in, and signing in returns to the page', async ({
+	page
+}) => {
+	const account = newAccount();
+	await signIn(page, account);
+	await chooseName(page, account.googleName);
+	await page.context().clearCookies();
+	await page.goto('/name');
+	await expect(page).toHaveURL((url) => url.pathname === '/sign-in');
+
+	await signIn(page, account, await returnToFromButton(page));
+
+	await expect(page).toHaveURL((url) => url.pathname === '/name');
+	await expect(page.getByRole('heading', { name: nameStep })).toBeVisible();
+});
+
+test('rule 4.8.2.1: a first sign-in lands on the name step, which asks for a name', async ({
+	page
+}) => {
+	const account = newAccount();
+
+	await signIn(page, account);
+
+	await expect(page).toHaveURL((url) => url.pathname === '/name');
+	await expect(page.getByRole('heading', { name: nameStep })).toBeVisible();
+	await expect(page.getByText('This is the name other players see.')).toBeVisible();
+	await expect(page.getByRole('textbox', { name: 'Display name' })).toHaveValue(account.googleName);
+});
+
+// Rule 4.8.2.2 in part: P6.3 makes a valid name open the ballot, and changes this journey to end there.
+test('a valid name takes the player home', async ({ page }) => {
+	const account = newAccount();
+	await signIn(page, account);
+
+	await page.getByRole('button', { name: 'Take my seat' }).click();
+
+	await expect(page).toHaveURL((url) => url.pathname === '/');
+	await expect(page.getByRole('heading', { name: 'THE GOLD BALLOT' })).toBeVisible();
+});
+
+test('rule 4.8.2.3: a name taken in another case is refused beside the field, which keeps it', async ({
+	page
+}) => {
+	const first = newAccount();
+	await signIn(page, first);
+	await chooseName(page, first.googleName);
+	await page.context().clearCookies();
+
+	await signIn(page, newAccount());
+	const field = page.getByRole('textbox', { name: 'Display name' });
+	const taken = first.googleName.toUpperCase();
+	await field.fill(taken);
+	await page.getByRole('button', { name: 'Take my seat' }).click();
+
+	await expect(field).toHaveAccessibleDescription(/^That name is taken\. Try another\./);
+	await expect(field).toHaveValue(taken);
+	await expect(page).toHaveURL((url) => url.pathname === '/name');
+});
+
+test('rule 4.8.2.5: "Not you? Sign out" ends on sign-in, signed out', async ({ page }) => {
+	await signIn(page, newAccount());
+
+	await page.getByRole('button', { name: 'Sign out' }).click();
+
+	await expect(page).toHaveURL((url) => url.pathname === '/sign-in');
+	await page.goto('/name');
+	await expect(page).toHaveURL((url) => url.pathname === '/sign-in');
+});
+
+test('rules 6.4.4 and 4.8.10.4: a session ended elsewhere leads to sign-in, with the message, and back', async ({
+	page,
+	request
+}) => {
+	// A named player may open the name step, and only the return path brings them back to it.
+	const account = newAccount();
+	await signIn(page, account);
+	await chooseName(page, account.googleName);
+	await page.goto('/name');
+	await expect(page.getByRole('heading', { name: nameStep })).toBeVisible();
+	// The session ends on another device: the server forgets the token this browser still holds.
+	// Expiry and a sign-out elsewhere end a session alike: either way the server no longer knows the token (D28).
+	const cookies = await page.context().cookies();
+	const session = cookies.find((cookie) => cookie.name === '__Host-session');
+	expect(session, 'the browser holds a session cookie').toBeDefined();
+	const ended = await request.post('/api/session/sign-out', {
+		headers: { ...sameOrigin(), Cookie: `__Host-session=${session?.value}` },
+		data: {}
+	});
+	expect(ended.status()).toBe(204);
+
+	await page.getByRole('button', { name: 'Take my seat' }).click();
+
+	await expect(page).toHaveURL((url) => url.pathname === '/sign-in');
+	await expect(page.getByText(signedOut)).toBeVisible();
+	await signIn(page, account, await returnToFromButton(page));
+	await expect(page).toHaveURL((url) => url.pathname === '/name');
+	await expect(page.getByRole('heading', { name: nameStep })).toBeVisible();
+});

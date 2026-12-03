@@ -1,4 +1,4 @@
-# Every recipe CI runs is here, so `just check` and CI cannot drift apart (spec rule 2.2.4).
+# Every recipe CI runs is here, and `just ci` runs them all, so a local run and CI cannot drift apart (spec rule 2.2.4).
 
 # The local backend port. The Vite dev proxy in frontend/vite.config.ts points at it.
 backend_port := "8080"
@@ -16,6 +16,8 @@ export SQLX_OFFLINE := "true"
 # Where the local Grafana stack that `just up` starts receives OTLP over HTTP.
 local_otlp_endpoint := "http://localhost:4318"
 image := "gold-ballot"
+# The image the end-to-end suite runs against: the release build plus fake identity. It is never pushed.
+test_image := "gold-ballot-test"
 
 # Cloud Run. The Google Cloud project is whichever one gcloud is configured for.
 service := "gold-ballot"
@@ -57,7 +59,10 @@ dev-backend: up
 dev-frontend:
     cd frontend && pnpm install && pnpm run dev
 
-# Run every check CI runs.
+# Run every check CI runs: the fast ones, the release image's probe and the end-to-end suite.
+ci: check smoke-image e2e
+
+# Run the checks that need no image: lint, types, unit, component and integration tests, contract and supply chain.
 check: check-rust check-frontend check-contract check-supply-chain
 
 # Format, lints as errors, tests against local Postgres, the architecture rules, the rule ledger and the sqlx metadata.
@@ -121,6 +126,16 @@ image:
 # Start the release image against local Postgres and probe what it serves.
 smoke-image: image postgres
     scripts/smoke-image.sh {{ image }}
+
+# Build the test image: the release image with fake identity (spec rule 2.3.4).
+image-test:
+    docker build --build-arg CARGO_FEATURES=fake-identity --tag {{ test_image }} .
+
+# Run the end-to-end suite against the test image in three browsers. Arguments go to `playwright test`.
+[positional-arguments]
+e2e *args: image-test postgres
+    cd frontend && pnpm install --frozen-lockfile
+    scripts/e2e.sh "$@"
 
 # Push the image built by `just image` to a registry reference. Docker must already be logged in to that registry.
 push-image image_ref:

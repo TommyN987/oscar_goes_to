@@ -87,12 +87,12 @@ No dependency; parallel with P2.
 | # | Level | Item | Rules | Needs | Done when |
 |---|---|---|---|---|---|
 | P1.1 | MUST | Settings and records sweep | 2.1.4, 2.1.5, 2.5.4, 2.5.6 | Tommy: GitHub and billing settings | A test fails when `config.rs` reads a variable `.env.example` omits; `docs/deploy.md` records a rejected direct push, a rejected token commit, Neon's region and the alert's test notification, each dated |
-| P1.2 | MUST | Response hardening: content security policy, `frame-ancestors`, HSTS, `nosniff`, body cap | 6.5.1, 6.5.2 | The policy for a static SPA checked against current documentation | A header test passes, and an oversize body returns 413 |
+| P1.2 | MUST | Response hardening: content security policy, `frame-ancestors`, HSTS, `nosniff`, body cap | 6.5.2 | The policy for a static SPA checked against current documentation | A header test passes, and an oversize body returns 413 |
 | P1.3 | MUST | Trace ID on exported logs | 2.7.3 | none | A log record at the fake collector carries its trace ID |
 | P1.4 | MUST | Lint guards and the dialog scrim token | 4.7.1, 6.5.4 | none | A color literal outside `layout.css` fails `just check`, and so does an `{@html}` |
 | P1.5 | SHOULD | Supply chain and `CLAUDE.md` wording | 2.3.7, 2.1.8 | none | A dependency with a known advisory fails CI, and the update bot opens a pull request |
 
-The journey half of 6.5.1 closes in P3.6, and the display-name half of 6.5.2 in P2.5.
+P3.6.1 owns 6.5.1: P1.2 tests its headers, and P3.6.1's journeys prove the rest, that no page breaks the policy. The display-name half of 6.5.2 closes in P2.5.
 P1.2 caps a body by its declared length only; P3.3 caps a body that declares none, with sign-out, the first operation that reads one (D23).
 
 ### P2 Domain core
@@ -124,7 +124,8 @@ Needs P2.5 and P1.2.
 | P3.4 | MUST | Google adapter. Operations: start sign-in, sign-in callback | 3.1.1, 3.1.2, 3.1.4, 3.1.7, 2.3.6 | P3.2; Google's discovery document (D26); [review of P3.2](reviews/p3.2-sessions.md): 2.4, 6.3, 6.4 | Five token tests, a wrong `state` and three failure paths are refused against an in-process issuer; the release image redirects to Google |
 | P3.5.1 | MUST | Sign-in page, failure messages, self-hosted fonts | 3.1.6, 4.8.1.2–4.8.1.4, 4.8.10.2, 4.7.2 | P3.4; [review of P3.2](reviews/p3.2-sessions.md): 6.7, 7.1; [review of P3.4](reviews/p3.4-google-adapter.md): 2.7 | The form panel's contents, each sign-in message, the pressed button and the self-hosted fonts pass their component tests; a refused callback keeps the page to return to |
 | P3.5.2 | MUST | Name step. Operation: set display name | 3.1.3, 1.6.2, 4.5.2, 4.8.2.3 | P3.5.1; [review of P3.2](reviews/p3.2-sessions.md): 7.1 | A duplicate differing only in case is refused with "That name is taken. Try another.", the field keeps the typed value, and a nameless player is sent to the name step |
-| P3.6 | MUST | End-to-end harness and page registry | 2.3.4, 6.2.1, 6.2.2, 6.3.1, 4.7.5, 4.7.3, 2.7.6, 6.5.6, 2.7.2, 4.5.1, 6.4.4, 4.8.10.4, 4.8.2.5, 4.8.2.1 | P3.5.1, P3.5.2; [review of P3.2](reviews/p3.2-sessions.md): 6.9; [review of P3.5.2](reviews/p3.5.2-name-step.md): 1.3 | A sign-in journey passes in three browsers; a signed-out visit to any page ends on sign-in and returns there after sign-in; a journey with an expired session shows "You've been signed out. Sign in to pick up where you left off." and ends where it began; a first sign-in lands on the name step, and a taken name shows beside the field; "Not you? Sign out" on the name step ends on sign-in; every registered page passes at 360, 768 and 1280 with no serious scan issue; exported spans hold no email, cookie or token; a test reads one request's trace back from the local Grafana stack and finds the HTTP, use-case and SQL levels |
+| P3.6.1 | MUST | End-to-end harness, page registry and journeys | 6.2.1, 6.2.2, 4.7.5, 4.5.1, 6.4.4, 4.8.10.4, 4.8.2.5, 4.8.2.1, 6.5.1 | P3.5.1, P3.5.2; [review of P3.2](reviews/p3.2-sessions.md): 6.9; [review of P3.5.2](reviews/p3.5.2-name-step.md): 1.3 | In CI the journeys pass in Chromium, Firefox and WebKit at 360, 768 and 1280: sign-in returns to the page first visited; a first sign-in reads the name step, and a taken name shows beside the field; "Not you? Sign out" ends on sign-in; a session ended elsewhere shows "You've been signed out. Sign in to pick up where you left off." and ends where it began. Every registered page sends a signed-out visit to sign-in and has no serious or critical scan issue, no contrast failure, no horizontal scroll and no policy violation |
+| P3.6.2 | MUST | Telemetry of the end-to-end run | 2.7.6, 6.5.6, 2.7.2 | P3.6.1 | The spans the run exports hold no email, cookie name, session token or authorization code; one request's trace, read back from the local Grafana, nests HTTP, use-case and SQL spans |
 | P3.7 | MUST | Settings and deletion. Operation: delete my account | 1.6.6, 3.5.2, 4.5.7, 4.8.9.1–4.8.9.4 | P3.5.2 | After deletion no row references the player, and the old cookie is refused |
 | P3.8 | MUST | Admin players. Operations: list players, remove a player | 1.6.7, 3.5.3, 4.8.8.1–4.8.8.3, 3.1.5, 4.8.10.3, 3.2.5, 3.3.3 | P3.3, P3.7; [review of P3.2](reviews/p3.2-sessions.md): 6.4 | A removed player's next sign-in ends on the refusal page and their old cookie is refused, the admin's own row has no Remove action, and the walk with a player's session gets 403 from every admin operation |
 | P3.9 | SHOULD | Session purge, rate limits, blocked list, Google button branding. Operation: list blocked accounts | 3.2.7, 6.5.3, 4.8.8.4, 4.8.1.5 | P3.8; [review of P3.2](reviews/p3.2-sessions.md): 6.5 | Each rule's own done-condition |
@@ -138,7 +139,7 @@ Needs P2.5 and P1.2.
   - **1.6.3 and 3.3.4** went to P3.10: their done-conditions name the deploy, and no deploy carries `ADMIN_EMAILS` before it (D21).
     When Tommy has made the observation, P3.2's two-configuration test takes the name `rule_1_6_3_…` and the ledger line leaves.
   - **3.2.5** went to P3.8: P3.2 proves sign-out, P3.7 deletion and P3.8 removal, so P3.8 needs P3.7.
-  - **2.7.2** went to P3.6: P3.2's test reads a fake collector, and the rule says "in Grafana".
+  - **2.7.2** went to P3.6, now P3.6.2: P3.2's test reads a fake collector, and the rule says "in Grafana".
 - Two rules left P3.3 under D22 before it was built:
   - **3.3.3** went to P3.8, the first item with an admin operation, which P8.1 now needs; until then a 403 walk would pass on nothing.
     P3.3's walk fails on the first admin operation in `openapi.json`, so P3.8 cannot add one without the walk.
@@ -157,6 +158,14 @@ Needs P2.5 and P1.2.
   - **D7** went to P6.1, the first operation it refuses: an error code no operation returns would enter the contract unused.
 - **4.8.2.1** left P3.5.2 at its review, with Tommy's approval on 2026-12-03: "renders on first sign-in" is proven by a visit, so it went to P3.6.
   P3.5.2 has a component test of the text and a unit test of the guard; nothing in it tests that `/name` renders the screen.
+- P3.6 was split before it was built, with Tommy's approval on 2026-12-03: P3.6.1 is the browser harness and its journeys, P3.6.2 the telemetry of its run.
+  Three of its rules moved under D22:
+  - **2.3.4** went to P6.3: its done-condition is a sign-in-and-pick journey, and picks arrive there. P3.6.1 builds the test image it names.
+  - **6.3.1** went to P6.3: its subject is the category groups and their toggles. P3.6.1 builds the scan, which alone proves neither a toggle's pressed state nor its name.
+  - **4.7.3** went to P7.3: screenshots matching the frames need Tommy's frames (T3) of every M1 page, and a visual comparison no test here makes.
+- The harness serves the app over HTTPS through a Caddy edge: WebKit keeps no `Secure` cookie from `http://localhost`, and both cookies are `__Host-` (finding 6.9 of the P3.2 review).
+  Playwright runs in its own container, so no browser is installed on a developer's machine.
+- `just check` leaves out the image checks, which take minutes; `just ci` runs `check`, `smoke-image` and `e2e`, every check CI runs (spec rule 2.2.4). Tommy chose this on 2026-12-03.
 - No item builds an `IdentityProvider` trait (D20, amended at P3.4).
 - The sign-in callback changes state on a GET, because Google's redirect is one (rule 3.1.1); rule 3.2.6's checks cover only methods that are not safe.
   Its own guard is the `state` it must match in the `__Host-sign-in` cookie, which no other site can set, so a forged callback signs nobody in.
@@ -201,7 +210,7 @@ P6.3 decides how a one-line place tells apart two nominees of one category that 
 |---|---|---|---|---|---|
 | P6.1 | MUST | Operations: get my ballot, set or clear one pick | 4.2.18, 1.2.6, 1.6.4 | P4.1, P3.3, D7 | The five outcomes each have a use-case test, no operation takes another player's ID, and a player without a display name is refused with a code of its own (D7) |
 | P6.2 | MUST | Ballot editing rune module | 4.2.5, 4.2.6, 1.2.8, 6.4.2 | none | With reordered responses, page and server end on the last press; a failed save reverts |
-| P6.3 | MUST | "Make your picks" page | 4.2.1–4.2.4, 4.2.7–4.2.9, 1.2.7, 1.2.9, 6.3.2, 4.8.2.2, 4.8.2.4 | P6.1, P6.2, P5.1, P3.5.2 | A keyboard-only journey completes a ballot, and the picks survive a reload; a nameless player opening the ballot lands on the name step, and a valid name there opens the ballot |
+| P6.3 | MUST | "Make your picks" page | 4.2.1–4.2.4, 4.2.7–4.2.9, 1.2.7, 1.2.9, 6.3.2, 4.8.2.2, 4.8.2.4, 2.3.4, 6.3.1 | P6.1, P6.2, P5.1, P3.5.2, P3.6.1 | A keyboard-only journey completes a ballot, and the picks survive a reload; a sign-in-and-pick journey passes on the test image; the page is registered, and a test finds each category a labeled group whose toggles expose their pressed state and a name such as "Will win: Sean Penn"; a nameless player opening the ballot lands on the name step, and a valid name there opens the ballot |
 | P6.4 | MUST | "Your ballot" review, the empty state, "How it works" | 4.2.10–4.2.13, 4.5.5 | P6.3 | The fixture reads "8 predictions saved · 3 favorites" |
 | P6.5 | MUST | Sealed view and lock crossing | 4.2.15, 4.2.17, 6.4.3 | P6.4, D8 | A journey crossing the lock ends read-only with a message |
 
@@ -212,8 +221,8 @@ Due 14 January 2027.
 | # | Level | Item | Rules | Needs | Done when |
 |---|---|---|---|---|---|
 | P7.1 | MUST | Domain, canonical host, OAuth redirect registered again | 2.6.1–2.6.4 | Tommy buys the domain by 7 January | `https://<domain>/api/health` returns 200, and the other host redirects |
-| P7.2 | SHOULD | CI duration and the cold-start decision | 2.3.9, 6.4.6 | P3.6 | The median of ten runs and the comparison with 5 s are recorded |
-| P7.3 | MUST | M1 gate | done-conditions of packages 3, 4.1, 4.2 and 4.5 | P3–P6, P7.1 | The player journey passes at phone size in the test image, and a new Google user signs in at the domain |
+| P7.2 | SHOULD | CI duration and the cold-start decision | 2.3.9, 6.4.6 | P3.6.1, P3.6.2 | The median of ten runs and the comparison with 5 s are recorded |
+| P7.3 | MUST | M1 gate | done-conditions of packages 3, 4.1, 4.2 and 4.5, 4.7.3 | P3–P6, P7.1, T3 | The player journey passes at phone size in the test image, and a new Google user signs in at the domain; screenshots of each M1 page at 390, 768 and 1440 match the structure of its frames (4.7.3) |
 
 ### P8 Results
 
@@ -266,7 +275,7 @@ Due 7 March 2027, except where an item says otherwise.
   Picks reference players, and import must count picks.
   That forces P3.1, then P4.1, then P4.3.
 - **The harness and every page slice.**
-  From P3.7 on, a page slice is not done until its page is in the P3.6 registry.
+  From P3.7 on, a page slice is not done until its page is in the registry of P3.6.1, `frontend/e2e/pages.ts`.
 - **Canonical origin, Origin check, OAuth redirect and the host-only cookie.**
   Moving to the domain (P7.1) probably signs everyone out.
   That is harmless before 21 January.
@@ -298,7 +307,7 @@ Due 7 March 2027, except where an item says otherwise.
 | 21 February 2027 | P8 and P9 are merged |
 | 7 March 2027 | P10.4: M2 |
 
-If P3.6 is not green by 20 December, P1.5, P3.9 and P5.3 leave M1 first.
+If P3.6.1 is not green by 20 December, P1.5, P3.9 and P5.3 leave M1 first.
 
 ## Coverage on 2026-11-20
 

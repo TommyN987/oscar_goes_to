@@ -1,0 +1,15 @@
+/**
+ * The page registry: every page of the app, with who may see it and the heading that shows it has rendered.
+ * `pages.spec.ts` runs the same checks on each one (plan item P3.6.1); from P3.7 on, a page slice adds its page here.
+ */
+
+/** Who opens a page: nobody signed in, a player who has no display name yet, or one who has. */
+export type Visitor = 'signed-out' | 'nameless' | 'named';
+
+export type RegisteredPage = { path: string; visitor: Visitor; heading: string };
+
+export const PAGES: RegisteredPage[] = [
+	{ path: '/sign-in', visitor: 'signed-out', heading: 'The ballot is yours.' },
+	{ path: '/name', visitor: 'nameless', heading: 'What should we call you?' },
+	{ path: '/', visitor: 'named', heading: 'THE GOLD BALLOT' }
+];

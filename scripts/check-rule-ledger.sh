@@ -18,7 +18,7 @@ has_test() {
     local rule=$1
     grep --recursive --quiet --include='*.rs' "fn rule_${rule//./_}_" crates ||
         grep --recursive --quiet --extended-regexp --include='*.spec.ts' --include='*.test.ts' \
-            "rule ${rule//./\\.}([^0-9.]|$)" frontend/src
+            "rule ${rule//./\\.}([^0-9.]|$)" frontend/src frontend/e2e
 }
 
 failed=0

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readSignInQuery, signInPageFor, startSignInUrl } from './sign-in.ts';
 
-/** The part of spec rule 4.5.1 that needs no browser; plan item P3.6 closes the rule with a visit. */
+/** The part of spec rule 4.5.1 that needs no browser; plan item P3.6.1 closes the rule with a visit. */
 describe('signInPageFor', () => {
 	it('keeps the path and query of the visit to return to', () => {
 		for (const [visit, signInPage] of [

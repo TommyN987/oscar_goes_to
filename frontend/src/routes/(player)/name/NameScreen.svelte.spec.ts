@@ -26,7 +26,7 @@ async function renderFor(props: Partial<Parameters<typeof render<typeof NameScre
 const field = () => page.getByRole('textbox', { name: 'Display name' });
 const button = () => page.getByRole('button', { name: 'Take my seat' });
 
-/** Rule 4.8.2.1 in part: the text. That it renders on first sign-in is P3.6's journey. */
+/** Rule 4.8.2.1 in part: the text. That it renders on first sign-in is P3.6.1's journey. */
 it('rules 4.8.2.1 and 4.5.2: the form panel asks for a name, in the two-panel layout of sign-in', async () => {
 	await renderFor();
 
@@ -84,7 +84,7 @@ it('rule 4.8.2.3: a taken name is shown beside the field, which keeps the typed 
 	expect(onsubmit).toHaveBeenCalledWith('PAT');
 });
 
-/** Rule 4.8.2.5's line; plan item P3.6 closes the rule with a journey that ends on sign-in. */
+/** Rule 4.8.2.5's line; plan item P3.6.1 closes the rule with a journey that ends on sign-in. */
 it('shows the signed-in email, and "Not you? Sign out" reports a sign-out', async () => {
 	const { onsignout } = await renderFor();
 

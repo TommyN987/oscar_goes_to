@@ -4,7 +4,8 @@
 set -euo pipefail
 
 # Permissive licenses, each spelled as pnpm reports it.
-# MPL-2.0 is allowed for lightningcss alone in practice: it compiles the CSS and is not part of the built SPA.
+# MPL-2.0 is allowed for tools that never reach the built SPA: lightningcss, which compiles the CSS, and axe-core,
+# the accessibility scanner of the end-to-end suite.
 # OFL-1.1 is the SIL Open Font License of the two self-hosted type families (spec rule 4.7.2); it covers font files only.
 readonly ALLOWED_LICENSES=(
     "MIT"
