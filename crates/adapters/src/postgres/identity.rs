@@ -3,7 +3,7 @@
 use std::error::Error;
 
 use application::session_token::SessionTokenHash;
-use application::storage::{PlayerStore, SessionStore, StorageError};
+use application::storage::{PlayerStore, SessionStore, StorageError, StoreDisplayNameError};
 use domain::player::{DisplayName, Player, PlayerId, PlayerName, VerifiedIdentity};
 use domain::time::UtcInstant;
 use sqlx::types::time::OffsetDateTime;
@@ -52,7 +52,35 @@ impl PlayerStore for PostgresStorage {
         .map(PlayerId::new)
         .map_err(storage_error)
     }
+
+    #[tracing::instrument(
+        name = "postgres.player.set_display_name",
+        skip_all,
+        fields(otel.kind = "client", db.system.name = "postgresql")
+    )]
+    async fn set_display_name(&self, player: PlayerId, name: &DisplayName) -> Result<(), StoreDisplayNameError> {
+        let updated = sqlx::query!(
+            "UPDATE players SET display_name = $2, display_name_key = $3, suggested_name = NULL WHERE id = $1",
+            player.value(),
+            name.as_str(),
+            name.uniqueness_key(),
+        )
+        .execute(&self.database)
+        .await;
+        match updated {
+            Ok(done) if done.rows_affected() == 0 => Err(StoreDisplayNameError::NoSuchPlayer),
+            Ok(_) => Ok(()),
+            // A refusal the player can act on, not a failure: nothing is logged.
+            Err(sqlx::Error::Database(refusal)) if refusal.constraint() == Some(DISPLAY_NAME_KEY_UNIQUE) => {
+                Err(StoreDisplayNameError::Taken)
+            }
+            Err(failure) => Err(storage_error(failure).into()),
+        }
+    }
 }
+
+/// The unique index on the display name's uniqueness key (migration `20261120200000_identity.sql`).
+const DISPLAY_NAME_KEY_UNIQUE: &str = "players_display_name_key_unique";
 
 impl SessionStore for PostgresStorage {
     #[tracing::instrument(

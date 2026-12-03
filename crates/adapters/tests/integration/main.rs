@@ -1,5 +1,5 @@
 //! Every test of the adapters crate that needs more than one module: the router, the binary as a process,
-//! the schema, the session use cases, and sign-in with Google against an issuer in the process.
+//! the schema, the session and account use cases, and sign-in with Google against an issuer in the process.
 //! One binary, so that its helpers are written once, in `support`.
 #![allow(
     clippy::unwrap_used,
@@ -7,6 +7,9 @@
     reason = "a test fails by panicking, in its helper functions too"
 )]
 
+mod account;
+#[cfg(feature = "fake-identity")]
+mod account_api;
 #[cfg(feature = "fake-identity")]
 mod fake_sign_in;
 mod google_sign_in;

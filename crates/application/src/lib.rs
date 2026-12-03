@@ -3,6 +3,7 @@
 //!
 //! This crate depends on no HTTP or SQL crate (spec rule 2.1.2).
 
+pub mod account;
 pub mod actor;
 pub mod admin_emails;
 pub mod clock;

@@ -48,7 +48,7 @@ D22 is Tommy's ruling of 2026-11-21, after the review of P3.2. D23 to D25 were a
 | D4 | Rule 5.1 is due on 20 January 2027, and rule 5.6 first runs in December 2026; the rest of package 5 stays at M2 | Spec package 5, amended |
 | D5 | Render (rule 2.5.8) is MAY, pursued only if proven necessary | Spec rule 2.5.8, amended |
 | D6 | The dress rehearsal (5.4) runs on the test image with a scratch database, because a fake season in production would hide the 99th or be invisible (1.1.4, 2.5.9) | This plan, P10.3 |
-| D7 | A signed-in player without a display name may only read who-am-I, set a name, sign out or delete the account; any other operation returns its own error code (4.8.2.4) | This plan, P3.5.2 |
+| D7 | A signed-in player without a display name may only read who-am-I, set a name, sign out or delete the account; any other operation returns its own error code (4.8.2.4) | This plan, P6.1 |
 | D8 | The end-to-end clock (6.4.3) is a control under the same compile-time feature as fake identity, covered by the release probe | This plan, P6.5 |
 | D9 | P2 holds every pure package-1 rule now, including those first used at M2 | This plan, P2 |
 | D10 | A season has nominees in every category or in none; import refuses anything between (Tommy's ruling) | Spec rule 4.1.4, amended |
@@ -123,8 +123,8 @@ Needs P2.5 and P1.2.
 | P3.3 | MUST | Request guards and the OpenAPI walk | 3.2.6, 3.3.2, 4.6.2, 6.4.1 | P3.2; [review of P3.2](reviews/p3.2-sessions.md): 6.1, 6.2, 6.6, 6.8 | One test walks `openapi.json`: 401 without a cookie, every mutation refuses a form post and a foreign-origin post, every error references the shared shape, and no operation falls outside the 4.6.1 list |
 | P3.4 | MUST | Google adapter. Operations: start sign-in, sign-in callback | 3.1.1, 3.1.2, 3.1.4, 3.1.7, 2.3.6 | P3.2; Google's discovery document (D26); [review of P3.2](reviews/p3.2-sessions.md): 2.4, 6.3, 6.4 | Five token tests, a wrong `state` and three failure paths are refused against an in-process issuer; the release image redirects to Google |
 | P3.5.1 | MUST | Sign-in page, failure messages, self-hosted fonts | 3.1.6, 4.8.1.2–4.8.1.4, 4.8.10.2, 4.7.2 | P3.4; [review of P3.2](reviews/p3.2-sessions.md): 6.7, 7.1; [review of P3.4](reviews/p3.4-google-adapter.md): 2.7 | The form panel's contents, each sign-in message, the pressed button and the self-hosted fonts pass their component tests; a refused callback keeps the page to return to |
-| P3.5.2 | MUST | Name step. Operation: set display name | 3.1.3, 1.6.2, 4.5.2, 4.8.2.1–4.8.2.5 | P3.5.1, D7; [review of P3.2](reviews/p3.2-sessions.md): 7.1 | A duplicate differing only in case shows "That name is taken. Try another.", and the field keeps the typed value |
-| P3.6 | MUST | End-to-end harness and page registry | 2.3.4, 6.2.1, 6.2.2, 6.3.1, 4.7.5, 4.7.3, 2.7.6, 6.5.6, 2.7.2, 4.5.1, 6.4.4, 4.8.10.4 | P3.5.1; [review of P3.2](reviews/p3.2-sessions.md): 6.9 | A sign-in journey passes in three browsers; a signed-out visit to any page ends on sign-in and returns there after sign-in; a journey with an expired session shows "You've been signed out. Sign in to pick up where you left off." and ends where it began; every registered page passes at 360, 768 and 1280 with no serious scan issue; exported spans hold no email, cookie or token; a test reads one request's trace back from the local Grafana stack and finds the HTTP, use-case and SQL levels |
+| P3.5.2 | MUST | Name step. Operation: set display name | 3.1.3, 1.6.2, 4.5.2, 4.8.2.3 | P3.5.1; [review of P3.2](reviews/p3.2-sessions.md): 7.1 | A duplicate differing only in case is refused with "That name is taken. Try another.", the field keeps the typed value, and a nameless player is sent to the name step |
+| P3.6 | MUST | End-to-end harness and page registry | 2.3.4, 6.2.1, 6.2.2, 6.3.1, 4.7.5, 4.7.3, 2.7.6, 6.5.6, 2.7.2, 4.5.1, 6.4.4, 4.8.10.4, 4.8.2.5, 4.8.2.1 | P3.5.1, P3.5.2; [review of P3.2](reviews/p3.2-sessions.md): 6.9; [review of P3.5.2](reviews/p3.5.2-name-step.md): 1.3 | A sign-in journey passes in three browsers; a signed-out visit to any page ends on sign-in and returns there after sign-in; a journey with an expired session shows "You've been signed out. Sign in to pick up where you left off." and ends where it began; a first sign-in lands on the name step, and a taken name shows beside the field; "Not you? Sign out" on the name step ends on sign-in; every registered page passes at 360, 768 and 1280 with no serious scan issue; exported spans hold no email, cookie or token; a test reads one request's trace back from the local Grafana stack and finds the HTTP, use-case and SQL levels |
 | P3.7 | MUST | Settings and deletion. Operation: delete my account | 1.6.6, 3.5.2, 4.5.7, 4.8.9.1–4.8.9.4 | P3.5.2 | After deletion no row references the player, and the old cookie is refused |
 | P3.8 | MUST | Admin players. Operations: list players, remove a player | 1.6.7, 3.5.3, 4.8.8.1–4.8.8.3, 3.1.5, 4.8.10.3, 3.2.5, 3.3.3 | P3.3, P3.7; [review of P3.2](reviews/p3.2-sessions.md): 6.4 | A removed player's next sign-in ends on the refusal page and their old cookie is refused, the admin's own row has no Remove action, and the walk with a player's session gets 403 from every admin operation |
 | P3.9 | SHOULD | Session purge, rate limits, blocked list, Google button branding. Operation: list blocked accounts | 3.2.7, 6.5.3, 4.8.8.4, 4.8.1.5 | P3.8; [review of P3.2](reviews/p3.2-sessions.md): 6.5 | Each rule's own done-condition |
@@ -151,6 +151,12 @@ Needs P2.5 and P1.2.
   - **4.8.1.1** went to P4.4, with O2: "seeding the 99th" needs the seed and the current-season operation. Until then the dark panel has no season, numeral or date.
   - **4.5.1, 6.4.4 and 4.8.10.4** went to P3.6: each is proven by a visit, and pages are tested by Playwright against the real container, without API mocks (`.claude/rules/frontend.md`).
     P3.5.1 builds them; unit tests pin the sign-in page's address and query, and component tests its messages.
+- Three rules and D7 left P3.5.2 under D22 before it was built, with Tommy's approval on 2026-12-03:
+  - **4.8.2.2 and 4.8.2.4** went to P6.3: each is proven by the ballot. Until then a valid name goes to `/`, and the guard's redirect to the name step has a unit test.
+  - **4.8.2.5** went to P3.6: its sign-out ends on sign-in, a journey. P3.5.2 builds the line, and a component test reports the press.
+  - **D7** went to P6.1, the first operation it refuses: an error code no operation returns would enter the contract unused.
+- **4.8.2.1** left P3.5.2 at its review, with Tommy's approval on 2026-12-03: "renders on first sign-in" is proven by a visit, so it went to P3.6.
+  P3.5.2 has a component test of the text and a unit test of the guard; nothing in it tests that `/name` renders the screen.
 - No item builds an `IdentityProvider` trait (D20, amended at P3.4).
 - The sign-in callback changes state on a GET, because Google's redirect is one (rule 3.1.1); rule 3.2.6's checks cover only methods that are not safe.
   Its own guard is the `state` it must match in the `__Host-sign-in` cookie, which no other site can set, so a forged callback signs nobody in.
@@ -193,9 +199,9 @@ P6.3 decides how a one-line place tells apart two nominees of one category that 
 
 | # | Level | Item | Rules | Needs | Done when |
 |---|---|---|---|---|---|
-| P6.1 | MUST | Operations: get my ballot, set or clear one pick | 4.2.18, 1.2.6, 1.6.4 | P4.1, P3.3 | The five outcomes each have a use-case test, and no operation takes another player's ID |
+| P6.1 | MUST | Operations: get my ballot, set or clear one pick | 4.2.18, 1.2.6, 1.6.4 | P4.1, P3.3, D7 | The five outcomes each have a use-case test, no operation takes another player's ID, and a player without a display name is refused with a code of its own (D7) |
 | P6.2 | MUST | Ballot editing rune module | 4.2.5, 4.2.6, 1.2.8, 6.4.2 | none | With reordered responses, page and server end on the last press; a failed save reverts |
-| P6.3 | MUST | "Make your picks" page | 4.2.1–4.2.4, 4.2.7–4.2.9, 1.2.7, 1.2.9, 6.3.2 | P6.1, P6.2, P5.1 | A keyboard-only journey completes a ballot, and the picks survive a reload |
+| P6.3 | MUST | "Make your picks" page | 4.2.1–4.2.4, 4.2.7–4.2.9, 1.2.7, 1.2.9, 6.3.2, 4.8.2.2, 4.8.2.4 | P6.1, P6.2, P5.1, P3.5.2 | A keyboard-only journey completes a ballot, and the picks survive a reload; a nameless player opening the ballot lands on the name step, and a valid name there opens the ballot |
 | P6.4 | MUST | "Your ballot" review, the empty state, "How it works" | 4.2.10–4.2.13, 4.5.5 | P6.3 | The fixture reads "8 predictions saved · 3 favorites" |
 | P6.5 | MUST | Sealed view and lock crossing | 4.2.15, 4.2.17, 6.4.3 | P6.4, D8 | A journey crossing the lock ends read-only with a message |
 
