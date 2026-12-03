@@ -16,7 +16,12 @@ pub enum ErrorCode {
     NotFound,
     PayloadTooLarge,
     DatabaseUnavailable,
+    /// The request has no live session. Only this and `SessionEnded` answer 401; an operation refuses with this,
+    /// and the ended-session layer reports a request that presented a token as `SessionEnded`.
     NotSignedIn,
+    /// The request carries a session token the server no longer knows: expired, signed out or never issued
+    /// (spec rule 4.8.10.4).
+    SessionEnded,
     Internal,
     /// A mutation came from a page of another origin, or from no page at all (spec rule 3.2.6).
     OriginRefused,
@@ -36,7 +41,7 @@ impl ErrorCode {
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::DatabaseUnavailable => StatusCode::SERVICE_UNAVAILABLE,
-            Self::NotSignedIn => StatusCode::UNAUTHORIZED,
+            Self::NotSignedIn | Self::SessionEnded => StatusCode::UNAUTHORIZED,
             Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
             Self::OriginRefused => StatusCode::FORBIDDEN,
             Self::JsonRequired => StatusCode::UNSUPPORTED_MEDIA_TYPE,
@@ -64,6 +69,13 @@ impl ApiError {
     /// Refuses a body larger than any operation takes, whether its length was declared or found while reading.
     pub fn payload_too_large() -> Self {
         Self::new(ErrorCode::PayloadTooLarge, "The request body is too large.")
+    }
+
+    pub fn session_ended() -> Self {
+        Self::new(
+            ErrorCode::SessionEnded,
+            "You've been signed out. Sign in to pick up where you left off.",
+        )
     }
 
     pub fn sign_in_unavailable() -> Self {

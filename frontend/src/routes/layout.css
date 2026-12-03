@@ -1,4 +1,10 @@
 @import 'tailwindcss';
+/*
+ * The two type families, self-hosted: Vite bundles their files with the app, so no page asks a font host
+ * (spec rule 4.7.2). Both are under the SIL Open Font License. Bodoni Moda keeps its optical-size axis.
+ */
+@import '@fontsource-variable/bodoni-moda/opsz.css';
+@import '@fontsource-variable/inter';
 
 @plugin 'daisyui' {
 	themes: false;
@@ -10,6 +16,9 @@
  */
 @theme {
 	--color-*: initial;
+
+	--font-sans: 'Inter Variable', sans-serif; /* font/family/ui */
+	--font-display: 'Bodoni Moda Variable', serif; /* font/family/display */
 }
 
 /*

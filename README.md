@@ -28,15 +28,27 @@ The Vite dev server reloads the frontend and proxies `/api` to the backend on po
 `just dev` first starts Postgres and a local Grafana stack in Docker (`just up`); `just down` stops them and discards their data.
 The backend's traces, logs and metrics appear in Grafana at <http://localhost:3000>.
 
-`just dev` builds the backend with fake identity, so you sign in as anyone you make up, without Google:
+Every page but sign-in needs a signed-in player, and the sign-in page's button needs Google's credentials.
+`just dev` builds the backend with fake identity instead, so you sign in as anyone you make up, without Google.
+In the browser's console on <http://localhost:5173>, run this, then reload:
+
+```js
+await fetch('/api/fake-identity/sign-in', {
+	method: 'POST',
+	headers: { 'Content-Type': 'application/json' },
+	body: JSON.stringify({ subject: 'pat', email: 'pat@example.com', name: 'Pat Player' })
+});
+```
+
+The answer sets the session cookie. From a terminal, `curl` must send the dev origin, which every mutation needs:
 
 ```sh
-curl --include --request POST --header 'Content-Type: application/json' \
+curl --include --request POST --header 'Content-Type: application/json' --header 'Origin: http://localhost:5173' \
     --data '{"subject":"pat","email":"pat@example.com","name":"Pat Player"}' \
     http://localhost:8080/api/fake-identity/sign-in
 ```
 
-The answer sets the session cookie. The release image has no such route, and a build that has it refuses to start on Cloud Run.
+The release image has no such route, and a build that has it refuses to start on Cloud Run.
 
 ## Check your work
 

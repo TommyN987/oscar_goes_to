@@ -191,21 +191,11 @@
         ],
         "responses": {
           "303": {
-            "description": "The return path once signed in, or `/sign-in?failure=canceled`, `google_error` or `unverified_email`.",
+            "description": "The return path once signed in, or `/sign-in?failure=` `canceled`, `google_error`, `unverified_email` or `server_error`, with the attempt's `return_to`.",
             "headers": {
               "Location": {
                 "schema": {
                   "type": "string"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "The server failed.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -338,6 +328,7 @@
           "payload_too_large",
           "database_unavailable",
           "not_signed_in",
+          "session_ended",
           "internal",
           "origin_refused",
           "json_required",

@@ -1,0 +1,66 @@
+/** The page a signed-out visit ends on (spec rule 4.5.1). */
+export const SIGN_IN_PAGE = '/sign-in';
+
+/** The server's start of sign-in with Google, which sends the browser to Google's consent page. */
+const START_SIGN_IN = '/api/session/sign-in';
+
+/** A message above the sign-in button: `info` for what the player chose or what happened to them, `error` for a failure. */
+export type Notice = { tone: 'info' | 'error'; text: string };
+
+/** What the sign-in page shows and where its sign-in ends, read from its query. */
+export type SignInPageData = { notice: Notice | null; returnTo: string | null };
+
+/**
+ * The messages for the `failure` the sign-in callback sends (spec rules 3.1.6 and 4.8.10.2).
+ * `server_error` is the callback's own failure (finding 2.7 of the P3.4 review).
+ */
+const FAILURES: Record<string, Notice> = {
+	canceled: { tone: 'info', text: 'Sign-in was canceled. Try again when you’re ready.' },
+	google_error: { tone: 'error', text: 'Google couldn’t sign you in. Try again in a moment.' },
+	unverified_email: {
+		tone: 'error',
+		text: 'Your Google email isn’t verified. Verify it with Google, then try again.'
+	},
+	server_error: { tone: 'error', text: 'Something went wrong on our side. Try again.' }
+};
+
+/** Spec rule 4.8.10.4. */
+const SESSION_ENDED: Notice = {
+	tone: 'info',
+	text: 'You’ve been signed out. Sign in to pick up where you left off.'
+};
+
+/**
+ * The sign-in page for a signed-out `visit`, keeping the visit's path and query to return to after sign-in.
+ * Home is left out, as the server leaves it out: a sign-in without a return path ends there.
+ */
+export function signInPageFor(visit: URL, sessionEnded: boolean): string {
+	const returnTo = visit.pathname + visit.search;
+	const query = new URLSearchParams();
+	if (returnTo !== '/') {
+		query.set('return_to', returnTo);
+	}
+	if (sessionEnded) {
+		query.set('session', 'ended');
+	}
+	return query.size === 0 ? SIGN_IN_PAGE : `${SIGN_IN_PAGE}?${query}`;
+}
+
+/** Reads the sign-in page's query. A `failure` the page does not know shows no message. */
+export function readSignInQuery(query: URLSearchParams): SignInPageData {
+	const failure = query.get('failure');
+	const notice =
+		failure !== null && Object.hasOwn(FAILURES, failure)
+			? FAILURES[failure]
+			: query.get('session') === 'ended'
+				? SESSION_ENDED
+				: null;
+	return { notice, returnTo: query.get('return_to') };
+}
+
+/** Where the button sends the browser. The server keeps `returnTo` only if it is a path on this origin (spec rule 3.1.7). */
+export function startSignInUrl(returnTo: string | null): string {
+	return returnTo === null
+		? START_SIGN_IN
+		: `${START_SIGN_IN}?${new URLSearchParams({ return_to: returnTo })}`;
+}

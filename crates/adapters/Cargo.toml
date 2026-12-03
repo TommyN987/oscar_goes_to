@@ -35,6 +35,8 @@ tower-http = { version = "0.7.1", features = ["fs", "set-header"] }
 tracing = "0.1.44"
 tracing-opentelemetry = "=0.34.0"
 tracing-subscriber = { version = "0.3.23", features = ["json"] }
+# Encodes the sign-in page's query; already in the tree through reqwest.
+url = "2.5.9"
 utoipa = "6.0.0"
 utoipa-axum = "0.3.0"
 

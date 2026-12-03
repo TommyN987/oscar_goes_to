@@ -601,3 +601,42 @@ async fn a_refused_code_reports_googles_error_code() {
         "{refused:?}"
     );
 }
+
+/// The sign-in page passes the return path back to the button, so a retry still ends where the visit began.
+#[sqlx::test]
+async fn a_failed_sign_in_returns_to_sign_in_with_its_return_path(database: PgPool) {
+    let issuer = TestIssuer::start().await;
+    let app = google_app(database, &issuer);
+    let started = start(&app, Some("/ballot?category=best-picture")).await;
+
+    let query = format!("error=access_denied&state={}", started.param("state"));
+    let response = send(&app, started.callback(&query)).await;
+
+    assert_eq!(
+        location(&response),
+        "/sign-in?failure=canceled&return_to=%2Fballot%3Fcategory%3Dbest-picture"
+    );
+}
+
+/// Finding 2.7 of the P3.4 review: the callback is a page the browser navigates to, so the server's own failure
+/// returns to the sign-in page too, instead of showing the JSON error.
+#[sqlx::test]
+async fn a_server_failure_returns_to_sign_in_as_a_server_error(database: PgPool) {
+    let issuer = TestIssuer::start().await;
+    let app = google_app(database.clone(), &issuer);
+    let started = start(&app, None).await;
+    issuer.grant(
+        CODE,
+        &started.param("code_challenge"),
+        issuer.sign(&rs256_header(), &started.claims_of_pat()),
+    );
+    database.close().await;
+
+    let response = send(
+        &app,
+        started.callback(&format!("code={CODE}&state={}", started.param("state"))),
+    )
+    .await;
+
+    assert_refused_with(&response, "server_error");
+}

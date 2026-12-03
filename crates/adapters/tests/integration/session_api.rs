@@ -120,6 +120,9 @@ async fn who_am_i_without_a_live_session_is_401(database: PgPool) {
     assert_eq!(with_a_cookie_never_issued.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(with_a_malformed_cookie.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(without_a_cookie.status(), StatusCode::UNAUTHORIZED);
+    // A token the server could have issued, and no longer knows, is a session that has ended.
+    assert_eq!(body_json(with_a_cookie_never_issued).await["code"], "session_ended");
+    assert_eq!(body_json(with_a_malformed_cookie).await["code"], "not_signed_in");
     assert_eq!(body_json(without_a_cookie).await["code"], "not_signed_in");
 }
 
@@ -260,4 +263,23 @@ fn rule_2_3_5_the_image_probe_asks_for_the_fake_sign_in_by_its_real_path() {
     let probe = include_str!("../../../../scripts/smoke-image.sh");
 
     assert!(probe.contains(&format!("localhost:$port{FAKE_SIGN_IN}\"")));
+}
+
+/// Finding 6.7 of the P3.2 review, and the message of spec rule 4.8.10.4: a request that presents an ended
+/// session is told so, and the browser forgets the cookie instead of sending it for 400 more days.
+#[sqlx::test]
+async fn a_request_with_an_ended_session_is_refused_as_ended_and_the_cookie_is_cleared(database: PgPool) {
+    let app = app(database);
+    let cookie = signed_in_cookie(&app).await;
+    sign_out(&app, Some(&cookie)).await;
+
+    for refused in [who_am_i(&app, Some(&cookie)).await, sign_out(&app, Some(&cookie)).await] {
+        assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
+        let cleared = set_cookie(&refused);
+        assert!(
+            cleared.starts_with("__Host-session=;") && cleared.contains("Max-Age=0"),
+            "{cleared}"
+        );
+        assert_eq!(body_json(refused).await["code"], "session_ended");
+    }
 }
