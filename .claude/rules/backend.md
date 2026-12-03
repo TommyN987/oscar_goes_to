@@ -50,6 +50,8 @@ paths:
 - Every `/api` answer carries `Cache-Control: no-store`, set once in `http/mod.rs`; a handler sets no cache header.
 - A cookie header is read as bytes: another cookie of the host may hold bytes that are not ASCII.
 - Every API error is an `ApiError` from `crates/adapters/src/http/error.rs`, with a stable `ErrorCode`. A code is never renamed.
+- Only a refusal for want of a session answers 401. `http/ended_session.rs` turns a 401 to a request that carried a session token
+  into `session_ended` and clears the cookie (D28); an operation only ever refuses with `not_signed_in`.
 - OpenAPI is code-first: each handler carries `#[utoipa::path]` and is registered once in `http/mod.rs`.
   After changing a handler or a wire type, run `just generate`; never edit `openapi.json` by hand.
 - Use `/add-api-operation` for a new operation.

@@ -5,6 +5,7 @@ set -euo pipefail
 
 # Permissive licenses, each spelled as pnpm reports it.
 # MPL-2.0 is allowed for lightningcss alone in practice: it compiles the CSS and is not part of the built SPA.
+# OFL-1.1 is the SIL Open Font License of the two self-hosted type families (spec rule 4.7.2); it covers font files only.
 readonly ALLOWED_LICENSES=(
     "MIT"
     "Apache-2.0"
@@ -15,6 +16,7 @@ readonly ALLOWED_LICENSES=(
     "Python-2.0"
     "(MIT OR CC0-1.0)"
     "MPL-2.0"
+    "OFL-1.1"
 )
 
 cd "$(dirname "$0")/../frontend"

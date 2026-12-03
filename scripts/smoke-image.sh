@@ -56,6 +56,7 @@ expect "the shell names the app before it boots" "$(curl --silent "http://localh
     "<title>The Gold Ballot</title>"
 # The whole policy, with the hash of SvelteKit's inline script replaced, since it changes with every build.
 # The brackets make the comparison exact: a directive added, loosened or dropped in vite.config.ts fails here.
+# With no `font-src`, a font falls back to `default-src 'self'`, so no page of this one shell can ask a font host (spec rule 4.7.2).
 shell_policy=$(curl --silent "http://localhost:$port/" |
     grep --only-matching --perl-regexp '(?<=http-equiv="content-security-policy" content=")[^"]*' |
     sed --regexp-extended "s|'sha256-[A-Za-z0-9+/=]+'|'sha256-HASH'|" || true)

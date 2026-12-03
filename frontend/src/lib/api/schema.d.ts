@@ -144,7 +144,7 @@ export interface components {
          * @description A stable, machine-readable error code. Clients branch on it, so a code is never renamed.
          * @enum {string}
          */
-        ErrorCode: "not_found" | "payload_too_large" | "database_unavailable" | "not_signed_in" | "internal" | "origin_refused" | "json_required" | "invalid_body" | "method_not_allowed" | "sign_in_unavailable";
+        ErrorCode: "not_found" | "payload_too_large" | "database_unavailable" | "not_signed_in" | "session_ended" | "internal" | "origin_refused" | "json_required" | "invalid_body" | "method_not_allowed" | "sign_in_unavailable";
         Liveness: {
             /** @example ok */
             status: string;
@@ -310,22 +310,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The return path once signed in, or `/sign-in?failure=canceled`, `google_error` or `unverified_email`. */
+            /** @description The return path once signed in, or `/sign-in?failure=` `canceled`, `google_error`, `unverified_email` or `server_error`, with the attempt's `return_to`. */
             303: {
                 headers: {
                     Location?: string;
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description The server failed. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
             };
             /** @description Sign-in with Google is not set up on this server. */
             503: {

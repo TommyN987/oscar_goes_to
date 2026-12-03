@@ -53,27 +53,37 @@ pub struct PendingSignIn {
     pub return_path: ReturnPath,
 }
 
-/// Why a callback signed nobody in, as the sign-in page reads it from `failure` (spec rule 3.1.6).
+/// Why a callback signed nobody in, as the sign-in page reads it from `failure` (spec rules 3.1.6 and 4.8.10.2).
+/// The callback is a page the browser navigates to, so the server's own failure is one too (finding 2.7 of the
+/// P3.4 review).
 #[derive(Debug, Clone, Copy)]
 enum SignInFailure {
     Canceled,
     GoogleError,
     UnverifiedEmail,
+    ServerError,
 }
 
 impl SignInFailure {
-    fn sign_in_page(self) -> &'static str {
+    fn code(self) -> &'static str {
         match self {
-            Self::Canceled => "/sign-in?failure=canceled",
-            Self::GoogleError => "/sign-in?failure=google_error",
-            Self::UnverifiedEmail => "/sign-in?failure=unverified_email",
+            Self::Canceled => "canceled",
+            Self::GoogleError => "google_error",
+            Self::UnverifiedEmail => "unverified_email",
+            Self::ServerError => "server_error",
         }
     }
-}
 
-impl IntoResponse for SignInFailure {
-    fn into_response(self) -> Response {
-        (set_cookies([CLEARED_SIGN_IN_COOKIE]), Redirect::to(self.sign_in_page())).into_response()
+    /// Ends the attempt on the sign-in page, which says why. The attempt's return path, when it has one
+    /// other than home, rides along, so a retry still ends where the visit began.
+    fn back_to_sign_in(self, return_path: Option<&ReturnPath>) -> Response {
+        let mut query = url::form_urlencoded::Serializer::new(String::new());
+        query.append_pair("failure", self.code());
+        if let Some(path) = return_path.filter(|path| **path != ReturnPath::home()) {
+            query.append_pair("return_to", path.as_str());
+        }
+        let sign_in_page = format!("/sign-in?{}", query.finish());
+        (set_cookies([CLEARED_SIGN_IN_COOKIE]), Redirect::to(&sign_in_page)).into_response()
     }
 }
 
@@ -156,8 +166,7 @@ pub struct SignInCallbackQuery {
     tag = "session",
     params(SignInCallbackQuery),
     responses(
-        (status = SEE_OTHER, description = "The return path once signed in, or `/sign-in?failure=canceled`, `google_error` or `unverified_email`.", headers(("Location" = String))),
-        (status = INTERNAL_SERVER_ERROR, description = "The server failed.", body = ApiError),
+        (status = SEE_OTHER, description = "The return path once signed in, or `/sign-in?failure=` `canceled`, `google_error`, `unverified_email` or `server_error`, with the attempt's `return_to`.", headers(("Location" = String))),
         (status = SERVICE_UNAVAILABLE, description = "Sign-in with Google is not set up on this server.", body = ApiError),
     )
 )]
@@ -169,34 +178,34 @@ pub async fn sign_in_callback(
     let google = state.google_sign_in()?;
     let Some(pending) = presented_sign_in(&headers) else {
         tracing::warn!("a sign-in callback carried no attempt");
-        return Ok(SignInFailure::GoogleError.into_response());
+        return Ok(SignInFailure::GoogleError.back_to_sign_in(None));
     };
+    let refuse = |failure: SignInFailure| Ok(failure.back_to_sign_in(Some(&pending.return_path)));
     let Ok(Query(query)) = query else {
         tracing::warn!("a sign-in callback's query could not be read");
-        return Ok(SignInFailure::GoogleError.into_response());
+        return refuse(SignInFailure::GoogleError);
     };
     if query.state.as_deref() != Some(pending.attempt.state()) {
         tracing::warn!("a sign-in callback's state is not its attempt's");
-        return Ok(SignInFailure::GoogleError.into_response());
+        return refuse(SignInFailure::GoogleError);
     }
     if let Some(error) = query.error {
-        return Ok(if error == "access_denied" {
+        return refuse(if error == "access_denied" {
             tracing::info!("the player canceled consent at Google");
             SignInFailure::Canceled
         } else {
             tracing::warn!("Google answered the sign-in with an error");
             SignInFailure::GoogleError
-        }
-        .into_response());
+        });
     }
     let Some(code) = query.code else {
         tracing::warn!("a sign-in callback carried neither a code nor an error");
-        return Ok(SignInFailure::GoogleError.into_response());
+        return refuse(SignInFailure::GoogleError);
     };
 
     // The adapter has logged why.
     let Ok(claims) = google.identify(&code, &pending.attempt, state.clock.now()).await else {
-        return Ok(SignInFailure::GoogleError.into_response());
+        return refuse(SignInFailure::GoogleError);
     };
     let signed_in = session::sign_in(
         claims,
@@ -205,13 +214,14 @@ pub async fn sign_in_callback(
         state.clock.as_ref(),
     )
     .await;
-    Ok(match signed_in {
-        Ok(token) => (
+    match signed_in {
+        Ok(token) => Ok((
             set_cookies([session_cookie(&token), CLEARED_SIGN_IN_COOKIE]),
             Redirect::to(pending.return_path.as_str()),
         )
-            .into_response(),
-        Err(SignInError::UnverifiedEmail(_)) => SignInFailure::UnverifiedEmail.into_response(),
-        Err(failure) => (set_cookies([CLEARED_SIGN_IN_COOKIE]), ApiError::from(failure)).into_response(),
-    })
+            .into_response()),
+        Err(SignInError::UnverifiedEmail(_)) => refuse(SignInFailure::UnverifiedEmail),
+        // The use case or the storage adapter has logged the cause.
+        Err(SignInError::NoToken(_) | SignInError::Storage(_)) => refuse(SignInFailure::ServerError),
+    }
 }

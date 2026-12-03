@@ -2,6 +2,7 @@
 
 mod body_limit;
 mod cookies;
+mod ended_session;
 mod error;
 #[cfg(feature = "fake-identity")]
 mod fake_identity;
@@ -121,6 +122,7 @@ pub fn router(spa: Option<Spa>, state: ApiState, telemetry: Telemetry) -> Router
     let api = api
         .method_not_allowed_fallback(error::unsupported_method)
         .layer(DefaultBodyLimit::max(MAX_REQUEST_BODY_BYTES))
+        .layer(middleware::from_fn(ended_session::report_ended_session))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             mutation_guard::refuse_foreign_or_non_json_mutation,

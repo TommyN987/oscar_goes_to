@@ -16,6 +16,8 @@ paths:
 
 - The client holds no domain rules. The server says what is editable, what the scores are, and what a player may see.
 - Server state comes through SvelteKit load functions. The app is a static SPA: `ssr = false`, no server files.
+- A page that needs a signed-in player sits in the `(player)` route group, whose layout sends a signed-out visit to sign-in (spec rule 4.5.1).
+  A page a signed-out visitor may read, such as sign-in or the privacy note, sits outside it.
 - Components live beside their route. `src/lib` holds only `api`, `session` and `ui`; a component moves to `lib/ui` when a second route needs it.
 - Only `src/lib/api` holds the API client instance; everything else imports its operation functions. ESLint enforces this.
   Generated types may be imported anywhere.
@@ -39,6 +41,7 @@ paths:
 ## Tests
 
 - Leaf components are tested in Vitest browser mode with props only, in a `*.svelte.spec.ts` file beside the component.
+- Pure functions, such as those in `src/lib/session`, are tested without a browser, in a `*.spec.ts` file beside them (the `unit` project).
 - Pages are tested by Playwright against the real container. There are no API mocks.
 - Every page defines its loading, empty and error states, each with a component test (spec rule 6.4.5).
 - Right, wrong and pending are never shown by colour alone (spec rule 6.3.3).
