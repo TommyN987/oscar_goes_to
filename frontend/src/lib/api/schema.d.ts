@@ -4,6 +4,27 @@
  */
 
 export interface paths {
+    "/api/account/display-name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set display name
+         * @description Gives the signed-in player a display name, unique ignoring case: on the name step of a first sign-in
+         *     (spec rule 3.1.3), and whenever they change it (spec rule 1.6.2).
+         */
+        put: operations["set_display_name"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -135,6 +156,11 @@ export interface components {
             code: components["schemas"]["ErrorCode"];
             message: string;
         };
+        /** @description The name a player asks to be shown as. */
+        DisplayNameInput: {
+            /** @description 1 to 40 characters, without control characters; surrounding whitespace is dropped. */
+            display_name: string;
+        };
         /**
          * @description The body of a mutation that takes no input. Rule 3.2.6 asks every mutation for a JSON body:
          *     a client sends `{}`, and a field it adds is ignored.
@@ -144,7 +170,7 @@ export interface components {
          * @description A stable, machine-readable error code. Clients branch on it, so a code is never renamed.
          * @enum {string}
          */
-        ErrorCode: "not_found" | "payload_too_large" | "database_unavailable" | "not_signed_in" | "session_ended" | "internal" | "origin_refused" | "json_required" | "invalid_body" | "method_not_allowed" | "sign_in_unavailable";
+        ErrorCode: "not_found" | "payload_too_large" | "database_unavailable" | "not_signed_in" | "session_ended" | "internal" | "origin_refused" | "json_required" | "invalid_body" | "method_not_allowed" | "sign_in_unavailable" | "display_name_taken" | "display_name_invalid";
         Liveness: {
             /** @example ok */
             status: string;
@@ -169,6 +195,91 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    set_display_name: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisplayNameInput"];
+            };
+        };
+        responses: {
+            /** @description The name is the player's. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body cannot be read as this operation's input (`invalid_body`), or the name is out of bounds (`display_name_invalid`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The request carries no live session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The request did not come from the app. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Another player holds the name, in this case or another (`display_name_taken`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The body is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The body is not declared as JSON. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The server failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     liveness: {
         parameters: {
             query?: never;

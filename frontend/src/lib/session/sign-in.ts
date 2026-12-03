@@ -1,31 +1,34 @@
+import { SERVER_FAILED } from '#lib/api/failure.ts';
+import type { NoticeContent } from '#lib/ui/Notice.svelte';
+
 /** The page a signed-out visit ends on (spec rule 4.5.1). */
 export const SIGN_IN_PAGE = '/sign-in';
+
+/** The sign-in page, with or without a query. */
+export type SignInPage = typeof SIGN_IN_PAGE | `${typeof SIGN_IN_PAGE}?${string}`;
 
 /** The server's start of sign-in with Google, which sends the browser to Google's consent page. */
 const START_SIGN_IN = '/api/session/sign-in';
 
-/** A message above the sign-in button: `info` for what the player chose or what happened to them, `error` for a failure. */
-export type Notice = { tone: 'info' | 'error'; text: string };
-
 /** What the sign-in page shows and where its sign-in ends, read from its query. */
-export type SignInPageData = { notice: Notice | null; returnTo: string | null };
+export type SignInPageData = { notice: NoticeContent | null; returnTo: string | null };
 
 /**
  * The messages for the `failure` the sign-in callback sends (spec rules 3.1.6 and 4.8.10.2).
  * `server_error` is the callback's own failure (finding 2.7 of the P3.4 review).
  */
-const FAILURES: Record<string, Notice> = {
+const FAILURES: Record<string, NoticeContent> = {
 	canceled: { tone: 'info', text: 'Sign-in was canceled. Try again when you’re ready.' },
 	google_error: { tone: 'error', text: 'Google couldn’t sign you in. Try again in a moment.' },
 	unverified_email: {
 		tone: 'error',
 		text: 'Your Google email isn’t verified. Verify it with Google, then try again.'
 	},
-	server_error: { tone: 'error', text: 'Something went wrong on our side. Try again.' }
+	server_error: { tone: 'error', text: SERVER_FAILED }
 };
 
 /** Spec rule 4.8.10.4. */
-const SESSION_ENDED: Notice = {
+const SESSION_ENDED: NoticeContent = {
 	tone: 'info',
 	text: 'You’ve been signed out. Sign in to pick up where you left off.'
 };
@@ -34,7 +37,10 @@ const SESSION_ENDED: Notice = {
  * The sign-in page for a signed-out `visit`, keeping the visit's path and query to return to after sign-in.
  * Home is left out, as the server leaves it out: a sign-in without a return path ends there.
  */
-export function signInPageFor(visit: URL, sessionEnded: boolean): string {
+export function signInPageFor(
+	visit: Pick<URL, 'pathname' | 'search'>,
+	sessionEnded: boolean
+): SignInPage {
 	const returnTo = visit.pathname + visit.search;
 	const query = new URLSearchParams();
 	if (returnTo !== '/') {

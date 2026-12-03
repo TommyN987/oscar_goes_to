@@ -3,7 +3,7 @@
 use std::error::Error;
 use std::future::Future;
 
-use domain::player::{Player, PlayerId, VerifiedIdentity};
+use domain::player::{DisplayName, Player, PlayerId, VerifiedIdentity};
 use domain::time::UtcInstant;
 
 use crate::session_token::SessionTokenHash;
@@ -24,6 +24,28 @@ pub trait PlayerStore: Sync {
         identity: &VerifiedIdentity,
         now: UtcInstant,
     ) -> impl Future<Output = Result<PlayerId, StorageError>> + Send;
+
+    /// Gives `player` the display name `name`, and drops the provider's name kept as a suggestion (spec rule 3.5.1).
+    ///
+    /// Refused as `Taken` when another player holds a name with the same uniqueness key (spec rule 1.6.2);
+    /// the store's unique index decides, so of two simultaneous claims only one is stored.
+    /// Refused as `NoSuchPlayer` when the player no longer exists, such as after removal.
+    fn set_display_name(
+        &self,
+        player: PlayerId,
+        name: &DisplayName,
+    ) -> impl Future<Output = Result<(), StoreDisplayNameError>> + Send;
+}
+
+/// Why a display name was not stored.
+#[derive(Debug, thiserror::Error)]
+pub enum StoreDisplayNameError {
+    #[error("another player holds a display name with the same uniqueness key")]
+    Taken,
+    #[error("the player does not exist")]
+    NoSuchPlayer,
+    #[error(transparent)]
+    Storage(#[from] StorageError),
 }
 
 pub trait SessionStore: Sync {

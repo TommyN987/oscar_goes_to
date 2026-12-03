@@ -56,7 +56,8 @@ export default defineConfig({
 						provider: playwright(),
 						instances: [{ browser: 'chromium', headless: true }]
 					},
-					include: ['src/**/*.svelte.{test,spec}.{js,ts}']
+					// API functions run here too: the client's relative `/api` paths resolve only in a page.
+					include: ['src/**/*.svelte.{test,spec}.{js,ts}', 'src/lib/api/**/*.{test,spec}.ts']
 				}
 			},
 			{
@@ -66,7 +67,7 @@ export default defineConfig({
 					name: 'unit',
 					environment: 'node',
 					include: ['src/**/*.{test,spec}.{js,ts}'],
-					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
+					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}', 'src/lib/api/**']
 				}
 			}
 		]

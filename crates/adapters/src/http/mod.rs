@@ -1,5 +1,6 @@
 //! The HTTP driver: the JSON API under `/api`, and the built SPA everywhere else.
 
+mod account;
 mod body_limit;
 mod cookies;
 mod ended_session;
@@ -95,6 +96,7 @@ fn api() -> OpenApiRouter<ApiState> {
         .routes(routes!(health::readiness))
         .routes(routes!(session::who_am_i))
         .routes(routes!(session::sign_out))
+        .routes(routes!(account::set_display_name))
         .routes(routes!(sign_in::start_sign_in))
         .routes(routes!(sign_in::sign_in_callback))
         .fallback(error::unknown_operation);

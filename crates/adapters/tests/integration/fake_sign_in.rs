@@ -39,3 +39,12 @@ pub fn cookie_of(response: &Response<Body>) -> String {
 pub async fn signed_in_cookie(app: &Router) -> String {
     cookie_of(&sign_in_as_pat(app, None).await)
 }
+
+/// The cookie of a fresh session for another player, whose Google name is `google_name`.
+pub async fn signed_in_cookie_of(app: &Router, subject: &str, google_name: &str) -> String {
+    let request = Request::post(FAKE_SIGN_IN)
+        .header(ORIGIN, APP_ORIGIN)
+        .header(CONTENT_TYPE, "application/json");
+    let body = json!({ "subject": subject, "email": format!("{subject}@example.com"), "name": google_name });
+    cookie_of(&send(app, request.body(Body::from(body.to_string())).unwrap()).await)
+}

@@ -1,5 +1,6 @@
 //! The one JSON shape every API error shares (spec rule 6.4.1).
 
+use application::account::SetDisplayNameError;
 use application::actor::NotSignedIn;
 use application::session::{SignInError, SignOutError};
 use application::storage::StorageError;
@@ -33,6 +34,10 @@ pub enum ErrorCode {
     MethodNotAllowed,
     /// The server has no Google client configured, so nobody can sign in with Google.
     SignInUnavailable,
+    /// Another player holds the display name, in this case or another (spec rule 1.6.2).
+    DisplayNameTaken,
+    /// The display name is outside the bounds of spec rule 6.5.2.
+    DisplayNameInvalid,
 }
 
 impl ErrorCode {
@@ -48,6 +53,8 @@ impl ErrorCode {
             Self::InvalidBody => StatusCode::BAD_REQUEST,
             Self::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             Self::SignInUnavailable => StatusCode::SERVICE_UNAVAILABLE,
+            Self::DisplayNameTaken => StatusCode::CONFLICT,
+            Self::DisplayNameInvalid => StatusCode::BAD_REQUEST,
         }
     }
 }
@@ -97,8 +104,8 @@ impl IntoResponse for ApiError {
     }
 }
 
-/// What a client is told when the failure is the server's own.
-const SERVER_FAILED: &str = "Something went wrong. Try again.";
+/// What a client is told when the failure is the server's own: the frontend's `SERVER_FAILED` too.
+const SERVER_FAILED: &str = "Something went wrong on our side. Try again.";
 
 impl From<NotSignedIn> for ApiError {
     fn from(_: NotSignedIn) -> Self {
@@ -123,6 +130,18 @@ impl From<SignInError> for ApiError {
             // The use case has logged the cause.
             SignInError::NoToken(_) => Self::internal(),
             SignInError::Storage(failure) => failure.into(),
+        }
+    }
+}
+
+/// The name step shows both messages beside the field (spec rule 4.8.2.3).
+impl From<SetDisplayNameError> for ApiError {
+    fn from(error: SetDisplayNameError) -> Self {
+        match error {
+            SetDisplayNameError::NotSignedIn(refusal) => refusal.into(),
+            SetDisplayNameError::Invalid(_) => Self::new(ErrorCode::DisplayNameInvalid, "Use 1–40 characters."),
+            SetDisplayNameError::Taken => Self::new(ErrorCode::DisplayNameTaken, "That name is taken. Try another."),
+            SetDisplayNameError::Storage(failure) => failure.into(),
         }
     }
 }
