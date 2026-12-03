@@ -14,7 +14,7 @@ An Oscar prediction game. A Rust backend (axum, sqlx, Postgres) serves a JSON AP
 
 - `just up` starts local Postgres and Grafana; `just dev` and `just check` start what they need themselves.
 - `just dev` runs backend and frontend with reload.
-- `just check` runs every CI check; `just smoke-image` builds and probes the release image.
+- `just check` runs every CI check that needs no image; `just smoke-image` builds and probes the release image; `just e2e` runs the end-to-end suite on the test image; `just ci` runs all three.
 - `just generate` regenerates `openapi.json` and the TypeScript client types after a handler changes.
 - `just prepare-sqlx` regenerates `.sqlx` after a query or a migration changes.
 

@@ -1,0 +1,111 @@
+import { test as base, expect, type Page } from '@playwright/test';
+import type { RegisteredPage } from './pages.ts';
+
+declare global {
+	interface Window {
+		reportPolicyViolation(violation: string): void;
+	}
+}
+
+/**
+ * Every test fails if a page it opened broke the content security policy (spec rule 6.5.1, the journeys' half).
+ * The listener is installed in every document of the test's browser context, so a navigation loses nothing.
+ * `policyViolations` holds what it heard; `policy.spec.ts` shows that it hears a violation.
+ */
+export const test = base.extend<{ policyViolations: string[] }>({
+	// Playwright reads a fixture's dependencies from its first parameter, so this one destructures nothing.
+	// eslint-disable-next-line no-empty-pattern
+	policyViolations: async ({}, use) => {
+		const violations: string[] = [];
+		await use(violations);
+		expect(violations, 'content security policy violations').toEqual([]);
+	},
+	context: async ({ context, policyViolations }, use) => {
+		await context.exposeFunction('reportPolicyViolation', (violation: string) =>
+			policyViolations.push(violation)
+		);
+		await context.addInitScript(() =>
+			document.addEventListener('securitypolicyviolation', (event) =>
+				window.reportPolicyViolation(`${event.violatedDirective} blocked ${event.blockedURI}`)
+			)
+		);
+		await use(context);
+	}
+});
+
+export { expect };
+
+/** A Google account no other test uses, whose Google name the name step offers. */
+export type Account = { subject: string; email: string; googleName: string };
+
+export function newAccount(): Account {
+	const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+	return { subject: `e2e-${id}`, email: `e2e-${id}@example.com`, googleName: `Player ${id}` };
+}
+
+/** The header a request from the app's own pages carries, so the mutation guard lets it through (spec rule 3.2.6). */
+export function sameOrigin() {
+	const origin = test.info().project.use.baseURL;
+	if (origin === undefined) {
+		throw new Error('playwright.config.ts sets baseURL');
+	}
+	return { Origin: new URL(origin).origin };
+}
+
+/**
+ * Signs `account` in through the fake identity route, in the page's browser context, and opens the page the
+ * server sends it to: `returnTo` as the sign-in button sends it, or home.
+ */
+export async function signIn(page: Page, account: Account, returnTo = '/') {
+	const answer = await page.request.post('/api/fake-identity/sign-in', {
+		headers: sameOrigin(),
+		data: {
+			subject: account.subject,
+			email: account.email,
+			name: account.googleName,
+			return_to: returnTo
+		},
+		maxRedirects: 0
+	});
+	expect(answer.status(), 'the fake sign-in ends on a page of the server’s choosing').toBe(303);
+	const location = answer.headers()['location'];
+	if (location === undefined) {
+		throw new Error('the fake sign-in answered 303 without a Location');
+	}
+	await page.goto(location);
+}
+
+/**
+ * Presses "Continue with Google" on the sign-in page and returns the path the button asks the sign-in to end on.
+ * The request goes no further: the test image has no Google credentials, and `signIn` stands in for Google.
+ */
+export async function returnToFromButton(page: Page): Promise<string> {
+	const isStart = (url: URL) => url.pathname === '/api/session/sign-in';
+	await page.route(isStart, (route) => route.abort());
+	// Settled once the abort has ended the button's navigation, so the next one interrupts nothing.
+	const aborted = page.waitForEvent('requestfailed', (request) => isStart(new URL(request.url())));
+	await page.getByRole('button', { name: 'Continue with Google' }).click();
+	return new URL((await aborted).url()).searchParams.get('return_to') ?? '/';
+}
+
+/** Gives the signed-in player of `page` the display name `name`, through the API. */
+export async function chooseName(page: Page, name: string) {
+	const answer = await page.request.put('/api/account/display-name', {
+		headers: sameOrigin(),
+		data: { display_name: name }
+	});
+	expect(answer.status(), 'the display name is saved').toBe(204);
+}
+
+/** Opens `registered` as the visitor it is for, and waits until its heading shows. */
+export async function visit(page: Page, registered: RegisteredPage) {
+	if (registered.visitor !== 'signed-out') {
+		const account = newAccount();
+		await signIn(page, account);
+		if (registered.visitor === 'named') {
+			await chooseName(page, account.googleName);
+		}
+	}
+	await page.goto(registered.path);
+	await expect(page.getByRole('heading', { level: 1, name: registered.heading })).toBeVisible();
+}

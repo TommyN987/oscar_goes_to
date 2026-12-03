@@ -56,9 +56,20 @@ The release image has no such route, and a build that has it refuses to start on
 just check
 ```
 
-This runs every check CI runs. The Rust tests use the local Postgres, each in a database of its own.
+This runs every check CI runs that needs no image. The Rust tests use the local Postgres, each in a database of its own.
 The dependency checks (`just check-supply-chain`) fetch the advisory databases, so they need the network.
 The component tests need a browser once: `cd frontend && pnpm exec playwright install chromium`.
+
+The checks that build an image take minutes, so they have recipes of their own:
+
+```sh
+just smoke-image   # the release image: what it serves, and that it has no fake sign-in
+just e2e           # the end-to-end journeys in Chromium, Firefox and WebKit, on the test image
+just ci            # check, smoke-image and e2e: everything CI runs
+```
+
+`just e2e` runs Playwright in its own container, against the test image behind an HTTPS edge, so it installs no browser.
+Arguments go to `playwright test`: `just e2e --project=webkit-360 e2e/journeys.spec.ts`.
 
 After changing an API handler, regenerate the contract and commit the result:
 

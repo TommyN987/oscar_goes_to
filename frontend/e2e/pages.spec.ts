@@ -1,0 +1,40 @@
+import AxeBuilder from '@axe-core/playwright';
+import { PAGES } from './pages.ts';
+import { expect, test, visit } from './support.ts';
+
+for (const registered of PAGES) {
+	test.describe(registered.path, () => {
+		if (registered.visitor !== 'signed-out') {
+			test('rule 4.5.1: a signed-out visit ends on sign-in', async ({ page }) => {
+				await page.goto(registered.path);
+
+				await expect(page).toHaveURL((url) => url.pathname === '/sign-in');
+				await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
+			});
+		}
+
+		test('rules 6.2.1 and 4.7.5: fits the width, and the scan finds no serious issue and no contrast failure', async ({
+			page
+		}) => {
+			await visit(page, registered);
+			// The self-hosted fonts may be wider than the fallback they replace.
+			await page.evaluate(() => document.fonts.ready);
+
+			const scrolls = await page.evaluate(
+				() => document.documentElement.scrollWidth > document.documentElement.clientWidth
+			);
+			expect(scrolls, 'the page scrolls sideways').toBe(false);
+			const { violations } = await new AxeBuilder({ page }).analyze();
+			const reported = violations
+				.filter(
+					({ id, impact }) =>
+						id === 'color-contrast' || impact === 'serious' || impact === 'critical'
+				)
+				.map(
+					({ id, impact, nodes }) =>
+						`${impact} ${id}: ${nodes.map((node) => node.target).join(', ')}`
+				);
+			expect(reported).toEqual([]);
+		});
+	});
+}

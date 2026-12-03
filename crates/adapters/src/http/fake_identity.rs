@@ -6,6 +6,7 @@
 use application::session;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Redirect, Response};
 use domain::player::IdentityClaims;
 use serde::Deserialize;
 
@@ -13,23 +14,30 @@ use super::ApiState;
 use super::cookies::{SetCookies, presented_token, session_cookie, set_cookies};
 use super::error::ApiError;
 use super::json_body::ApiJson;
+use super::sign_in::ReturnPath;
 
 /// Where the route sits under `/api`. `scripts/smoke-image.sh` probes the same path on the release image.
 pub const PATH: &str = "/fake-identity/sign-in";
 
 /// The account the caller wants to be. The fake provider asserts its email as verified.
+/// `return_to` is where to end once signed in, as the start of a Google sign-in takes it (spec rule 3.1.7).
 #[derive(Deserialize)]
 pub struct ChosenIdentity {
     subject: String,
     email: String,
     name: Option<String>,
+    return_to: Option<String>,
 }
 
 pub async fn sign_in(
     State(state): State<ApiState>,
     headers: HeaderMap,
     ApiJson(chosen): ApiJson<ChosenIdentity>,
-) -> Result<(StatusCode, SetCookies<1>), ApiError> {
+) -> Result<Response, ApiError> {
+    // Checked as the Google callback checks it: a path off this origin ends at home.
+    let return_path = chosen
+        .return_to
+        .map(|candidate| ReturnPath::parse(&candidate).unwrap_or_else(ReturnPath::home));
     let claims = IdentityClaims {
         subject: chosen.subject,
         email: chosen.email,
@@ -44,5 +52,10 @@ pub async fn sign_in(
         state.clock.as_ref(),
     )
     .await?;
-    Ok((StatusCode::NO_CONTENT, set_cookies([session_cookie(&token)])))
+    let cookies: SetCookies<1> = set_cookies([session_cookie(&token)]);
+    // Given a return path, the answer ends there like the callback's; without one, it only sets the cookie.
+    Ok(match return_path {
+        Some(path) => (cookies, Redirect::to(path.as_str())).into_response(),
+        None => (StatusCode::NO_CONTENT, cookies).into_response(),
+    })
 }

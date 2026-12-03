@@ -5,7 +5,7 @@ use adapters::telemetry::Telemetry;
 use application::admin_emails::AdminEmails;
 use axum::Router;
 use axum::body::Body;
-use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, COOKIE, ORIGIN};
+use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, COOKIE, LOCATION, ORIGIN};
 use axum::http::{Request, Response, StatusCode};
 use serde_json::json;
 use sqlx::PgPool;
@@ -70,6 +70,30 @@ fn assert_http_only_secure_lax_and_host_only(set_cookie: &str) {
     // Host-only: the browser sends it to this host alone, because no Domain attribute widens it.
     assert!(attributes.contains(&"Path=/"));
     assert!(!attributes.iter().any(|attribute| attribute.starts_with("Domain")));
+}
+
+/// The end-to-end journeys sign in here, so the page they end on is the server's to choose, as after Google's
+/// callback (spec rule 3.1.7): a return path off this origin ends at home.
+#[sqlx::test]
+async fn a_fake_sign_in_given_a_return_path_ends_there(database: PgPool) {
+    let app = app(database);
+    let sign_in_returning_to = |return_to: &'static str| {
+        let request = Request::post(FAKE_SIGN_IN)
+            .header(ORIGIN, APP_ORIGIN)
+            .header(CONTENT_TYPE, "application/json");
+        let body = json!({ "subject": "subject-pat", "email": "pat@example.com", "return_to": return_to });
+        send(&app, request.body(Body::from(body.to_string())).unwrap())
+    };
+
+    let back = sign_in_returning_to("/name?step=1").await;
+    let elsewhere = sign_in_returning_to("//elsewhere.example/").await;
+
+    assert_eq!(back.status(), StatusCode::SEE_OTHER);
+    assert_eq!(back.headers()[LOCATION], "/name?step=1");
+    let answer = who_am_i(&app, Some(&cookie_of(&back))).await;
+    assert_eq!(answer.status(), StatusCode::OK);
+    assert_eq!(elsewhere.status(), StatusCode::SEE_OTHER);
+    assert_eq!(elsewhere.headers()[LOCATION], "/");
 }
 
 #[sqlx::test]

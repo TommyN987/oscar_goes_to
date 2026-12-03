@@ -47,5 +47,6 @@ paths:
 - The functions in `src/lib/api` are tested in the browser project, where the client's relative paths resolve, with the stand-in `fetch` of `src/lib/api/stub-fetch.ts`.
   They are the only tests that stand in for the API.
 - Pages are tested by Playwright against the real container. There are no API mocks.
+  A new page joins the registry in `frontend/e2e/pages.ts` in its own slice, which runs the shared checks on it; `just e2e` runs the suite.
 - Every page defines its loading, empty and error states, each with a component test (spec rule 6.4.5).
 - Right, wrong and pending are never shown by colour alone (spec rule 6.3.3).

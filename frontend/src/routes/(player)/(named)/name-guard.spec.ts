@@ -24,7 +24,7 @@ const pat = (display_name: string | null): Player => ({
 	is_admin: false
 });
 
-/** Spec rules 3.1.3 and 4.8.2.1 in part: a first sign-in ends on the name step. P3.6 closes 4.8.2.1 with a journey, and P6.3 closes 4.8.2.4 with the ballot. */
+/** Spec rules 3.1.3 and 4.8.2.1 in part: a first sign-in ends on the name step. P3.6.1 closes 4.8.2.1 with a journey, and P6.3 closes 4.8.2.4 with the ballot. */
 it('sends a player without a display name to the name step', async () => {
 	const thrown = await visitAs(pat(null));
 

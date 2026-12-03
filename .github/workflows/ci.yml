@@ -1,6 +1,6 @@
 name: CI
 
-# Every job calls a `just` recipe, so CI and `just check` run the same commands (spec rule 2.2.4).
+# Every job calls a `just` recipe, so CI and `just ci` run the same commands (spec rule 2.2.4).
 # Fork pull requests get no secrets: this workflow never uses `pull_request_target` (spec rule 2.3.8).
 # An action GitHub does not own is pinned to a commit, with its version in the comment; Dependabot moves both.
 on:
@@ -98,3 +98,32 @@ jobs:
         with:
           tool: just
       - run: just smoke-image
+
+  # The journeys in Chromium, Firefox and WebKit, on the test image (spec rules 2.3.4 and 6.2.2).
+  # Node fills frontend/node_modules, which the Playwright container mounts; the browsers come with that container.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        with:
+          tool: just
+      - run: just e2e
+      # The report and the traces of a failed test, for reading what went wrong.
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() }}
+        with:
+          name: e2e-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 7

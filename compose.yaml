@@ -34,3 +34,43 @@ services:
       interval: 2s
       timeout: 2s
       retries: 60
+
+  # The end-to-end run (spec rule 2.3.4). `just e2e` starts the three services below; `just up` leaves them out.
+  # The test image, built with fake identity by `just image-test`, on a database of its own that each run recreates.
+  app:
+    profiles: [e2e]
+    image: gold-ballot-test
+    environment:
+      DATABASE_URL: postgres://gold_ballot:gold_ballot@postgres:5432/gold_ballot_e2e
+      CANONICAL_ORIGIN: https://edge
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # HTTPS in front of the app, with a certificate of Caddy's own authority that the browsers are told to accept.
+  # WebKit keeps no `Secure` cookie from plain HTTP, even on localhost, and every cookie of the app is `__Host-`.
+  edge:
+    profiles: [e2e]
+    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    command: ["caddy", "reverse-proxy", "--from", "edge", "--to", "app:8080", "--internal-certs"]
+    depends_on:
+      - app
+
+  # Playwright and its three browsers, at the version frontend/package.json pins for `playwright` and `@playwright/test`.
+  # It runs the suite in frontend/e2e from the mounted frontend, whose node_modules `pnpm install` has filled.
+  playwright:
+    profiles: [e2e]
+    image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+    working_dir: /frontend
+    volumes:
+      - ./frontend:/frontend
+    environment:
+      E2E_ORIGIN: https://edge
+      HOME: /tmp
+      CI: ${CI:-}
+    # As the Playwright documentation advises for Chromium in a container.
+    init: true
+    ipc: host
+    entrypoint: ["./node_modules/.bin/playwright", "test"]
+    depends_on:
+      - edge

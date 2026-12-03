@@ -10,7 +10,8 @@ paths:
 
 # Operations rules (spec package 2)
 
-- Every CI check is a `just` recipe, and a workflow only calls recipes, so `just check` and CI cannot drift apart.
+- Every CI check is a `just` recipe, and a workflow only calls recipes; `just ci` runs them all, so a local run and CI cannot drift apart.
+  `just check` leaves out `smoke-image` and `e2e`, which build an image.
 - The Cloud Run service's settings live in the `deploy` recipe. A deploy never changes who may call the service.
 - `scripts/bootstrap-gcp.sh` is the record of everything created in Google Cloud. A new resource, role or secret goes into that script, which must stay safe to re-run; Tommy runs it.
 - Runtime secrets live in Secret Manager and reach the service through `--set-secrets`. No secret value enters the repo, a workflow file or a log.

@@ -16,8 +16,10 @@ COPY crates/ crates/
 # No database is reachable here, so the SQL is checked against the committed metadata in .sqlx.
 COPY .sqlx/ .sqlx/
 ENV SQLX_OFFLINE=true
-# No feature is enabled: the release image has no fake identity (spec rule 3.4.1).
-RUN cargo build --release --locked --bin gold-ballot
+# The release image is built with no feature, so it has no fake identity (spec rule 3.4.1).
+# Only `just image-test` passes `fake-identity`, for the end-to-end run (spec rule 2.3.4).
+ARG CARGO_FEATURES=""
+RUN cargo build --release --locked --bin gold-ballot ${CARGO_FEATURES:+--features "$CARGO_FEATURES"}
 
 FROM gcr.io/distroless/cc-debian13:nonroot
 COPY --from=binary /build/target/release/gold-ballot /app/gold-ballot

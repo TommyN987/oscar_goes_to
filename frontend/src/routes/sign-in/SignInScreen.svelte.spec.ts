@@ -53,7 +53,7 @@ it('a server failure during sign-in shows its own message', async () => {
 		.toBeVisible();
 });
 
-/** Rule 4.8.10.4's message; plan item P3.6 closes rules 6.4.4 and 4.8.10.4 with a journey. */
+/** Rule 4.8.10.4's message; plan item P3.6.1 closes rules 6.4.4 and 4.8.10.4 with a journey. */
 it('an ended session is told it was signed out', async () => {
 	renderFor('session=ended');
 
