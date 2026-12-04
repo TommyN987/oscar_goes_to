@@ -135,7 +135,8 @@ it('rule 4.8.9.2: the email from Google is read-only text beside a Sign out butt
 it('rule 4.8.9.3: a tinted panel explains what deletion removes, and that it cannot be undone', async () => {
 	await renderFor();
 
-	const panel = page.getByRole('complementary', { name: 'Delete your account' });
+	const panel = page.getByRole('complementary');
+	await expect.element(panel.getByRole('heading', { name: 'Delete your account' })).toBeVisible();
 	await expect.element(panel).toHaveClass(/bg-base-300/);
 	await expect.element(panel.getByText('Leaving the game')).toBeVisible();
 	await expect

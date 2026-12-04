@@ -1,5 +1,4 @@
 import { defineConfig, devices } from '@playwright/test';
-import { cpus } from 'node:os';
 
 /**
  * The end-to-end suite: every test in `e2e` runs in three browsers at three widths (spec rules 6.2.1 and 6.2.2),
@@ -28,10 +27,6 @@ const browserProjects = Object.entries(browsers).flatMap(([browser, device]) =>
 export default defineConfig({
 	testDir: 'e2e',
 	fullyParallel: true,
-	// Playwright's default, half the logical cores, but at most three. With six workers, each of three full runs saw
-	// Firefox's content process die on signal 11 during an accessibility scan; with three, none of three runs did.
-	// Free memory stayed above 3.5 GB, and Firefox alone in six workers never crashed: it takes the three browsers together.
-	workers: Math.min(3, Math.max(1, Math.floor(cpus().length / 2))),
 	forbidOnly: process.env.CI === 'true',
 	reporter: process.env.CI === 'true' ? [['list'], ['html', { open: 'never' }]] : 'list',
 	globalSetup: './e2e/app-ready.ts',

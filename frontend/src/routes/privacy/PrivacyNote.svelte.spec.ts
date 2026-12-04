@@ -4,16 +4,23 @@ import { render } from 'vitest-browser-svelte';
 import PrivacyNote from './PrivacyNote.svelte';
 import '../layout.css';
 
-/** The section under the heading `name`, so each claim is read where the page states it. */
-const section = (name: string) => page.getByRole('region', { name });
+/** The section headed `name`, so each claim is read where the page states it. */
+async function sectionHeaded(name: string): Promise<HTMLElement> {
+	const heading = page.getByRole('heading', { level: 2, name });
+	await expect.element(heading).toBeVisible();
+	const section = heading.element().closest('section');
+	if (section === null) {
+		throw new Error(`no section around the heading "${name}"`);
+	}
+	return section;
+}
 
 /**
  * Every paragraph of the section under the heading `name`, with its spacing collapsed. The tests compare the whole
  * list, because a note that says more than the rules allow fails rule 4.8.11.1 as surely as one that says less.
  */
 async function paragraphsUnder(name: string): Promise<string[]> {
-	await expect.element(section(name)).toBeVisible();
-	return [...section(name).element().querySelectorAll('p')].map((paragraph) =>
+	return [...(await sectionHeaded(name)).querySelectorAll('p')].map((paragraph) =>
 		(paragraph.textContent ?? '').replace(/\s+/g, ' ').trim()
 	);
 }
@@ -72,7 +79,7 @@ it('rule 4.8.11.1: how to delete it is 4.8.9.4’s path, through Settings', asyn
 		'Open Settings and choose “Delete my account”. Your account, predictions and favorites are erased, ' +
 			'and it cannot be undone.'
 	]);
-	await expect
-		.element(section('How to delete it').getByRole('link', { name: 'Settings' }))
-		.toHaveAttribute('href', '/settings');
+	const settings = page.getByRole('link', { name: 'Settings' });
+	await expect.element(settings).toHaveAttribute('href', '/settings');
+	expect((await sectionHeaded('How to delete it')).contains(settings.element())).toBe(true);
 });
