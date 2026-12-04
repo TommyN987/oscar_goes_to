@@ -29,6 +29,12 @@ canonical_origin := "https://gold-ballot-fb6vzzp42a-ew.a.run.app"
 database_url_secret := "database-url"
 otlp_endpoint_secret := "otlp-endpoint"
 otlp_headers_secret := "otlp-headers"
+# The OAuth client Google issued for the deployed app. Its ID is public, since it travels in the browser's redirect
+# to Google; its secret is in Secret Manager. Its one redirect URI is canonical_origin's sign-in callback.
+google_client_id := "326594200563-bkh2purp31f7tg1eqme6u6u40vr6juf2.apps.googleusercontent.com"
+google_client_secret_secret := "google-client-secret"
+# The admins' emails, comma-separated (spec rule 1.6.3). A new version takes effect with the next deploy, which pins it.
+admin_emails_secret := "admin-emails"
 
 # List the recipes.
 default:
@@ -66,8 +72,8 @@ dev-frontend:
 # Run every check CI runs: the fast ones, the release image's probe and the end-to-end suite.
 ci: check smoke-image e2e
 
-# Run the checks that need no image: lint, types, unit, component and integration tests, contract and supply chain.
-check: check-rust check-frontend check-contract check-supply-chain
+# Run the checks that need no image: lint, types, unit, component and integration tests, contract, supply chain and deploy.
+check: check-rust check-frontend check-contract check-supply-chain check-deploy
 
 # Format, lints as errors, tests against local Postgres, the architecture rules, the rule ledger and the sqlx metadata.
 # Tests run with every feature, so the fake identity adapter is covered; `smoke-image` probes the build without it.
@@ -118,6 +124,10 @@ check-supply-chain:
     cd frontend && pnpm audit
     scripts/check-npm-licenses.sh
 
+# Run the deploy recipes against stand-in docker and gcloud: a digest only, and every secret pinned (spec rules 3.4.3, 3.3.4).
+check-deploy:
+    scripts/check-deploy.sh
+
 # Regenerate openapi.json and the TypeScript client types after changing a handler.
 generate:
     cargo run --quiet --bin gold-ballot -- openapi > openapi.json
@@ -141,24 +151,60 @@ e2e *args: image-test postgres grafana
     cd frontend && pnpm install --frozen-lockfile
     scripts/e2e.sh "$@"
 
-# Push the image built by `just image` to a registry reference. Docker must already be logged in to that registry.
+# Push the image built by `just image` to a tagged registry reference, and print the reference by digest that the push
+# produced, which is all `just deploy` takes (spec rule 3.4.3). Docker must already be logged in to that registry.
+[positional-arguments]
 push-image image_ref:
-    docker tag {{ image }} {{ image_ref }}
-    docker push {{ image_ref }}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    docker tag {{ image }} "$1"
+    docker push "$1" >&2
+    docker inspect --format '{{{{range .RepoDigests}}{{{{println .}}{{{{end}}' "$1" | grep --max-count=1 "^${1%:*}@sha256:"
 
-# Deploy an image that is already in the registry, and send it all traffic. It never changes who may call the service.
-deploy image_ref:
+# Refuse an image reference that is not pinned by its digest alone, as `repository@sha256:<64 hex digits>`:
+# a tag can be moved to another image, a digest cannot (spec rule 3.4.3).
+[positional-arguments]
+require-digest image_ref:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ ! "$1" =~ ^[^:@]+@sha256:[0-9a-f]{64}$ ]]; then
+        echo "Deploy an image by its digest alone, as repository@sha256:<64 hex digits>; got: $1" >&2
+        exit 1
+    fi
+
+# Deploy an image that is already in the registry, by its digest, and send it all traffic.
+# It never changes who may call the service.
+# Cloud Run reads a secret into an environment variable when an instance starts, so a mount of `latest` would take up
+# a new version at the next cold start. Each secret is pinned to the version current now instead: a change takes
+# effect with the deploy that carries it (spec rule 3.3.4), and a rollback brings back the values its revision had.
+[positional-arguments]
+deploy image_ref: (require-digest image_ref)
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # `name:version`, or a failed recipe: an assignment fails under `set -e` where a substitution in an argument would not.
+    pinned() {
+        local version
+        version=$(gcloud secrets versions describe latest --secret="$1" --format='value(name.basename())')
+        [[ "$version" =~ ^[0-9]+$ ]] || { echo "No readable version of the secret $1." >&2; exit 1; }
+        printf '%s:%s' "$1" "$version"
+    }
+    project=$(gcloud config get-value project)
+    database_url=$(pinned {{ database_url_secret }})
+    otlp_endpoint=$(pinned {{ otlp_endpoint_secret }})
+    otlp_headers=$(pinned {{ otlp_headers_secret }})
+    google_client_secret=$(pinned {{ google_client_secret_secret }})
+    admin_emails=$(pinned {{ admin_emails_secret }})
     gcloud run deploy {{ service }} \
-        --image={{ image_ref }} \
+        --image="$1" \
         --region={{ region }} \
-        --service-account={{ runtime_account }}@$(gcloud config get-value project).iam.gserviceaccount.com \
+        --service-account={{ runtime_account }}@"$project".iam.gserviceaccount.com \
         --execution-environment=gen1 \
         --memory=256Mi \
         --max-instances=1 \
         --min-instances=0 \
         --cpu-throttling \
-        --update-env-vars=CANONICAL_ORIGIN={{ canonical_origin }} \
-        --set-secrets=DATABASE_URL={{ database_url_secret }}:latest,OTEL_EXPORTER_OTLP_ENDPOINT={{ otlp_endpoint_secret }}:latest,OTEL_EXPORTER_OTLP_HEADERS={{ otlp_headers_secret }}:latest \
+        --update-env-vars=CANONICAL_ORIGIN={{ canonical_origin }},GOOGLE_CLIENT_ID={{ google_client_id }} \
+        --set-secrets=DATABASE_URL="$database_url",OTEL_EXPORTER_OTLP_ENDPOINT="$otlp_endpoint",OTEL_EXPORTER_OTLP_HEADERS="$otlp_headers",GOOGLE_CLIENT_SECRET="$google_client_secret",ADMIN_EMAILS="$admin_emails" \
         --quiet
     gcloud run services update-traffic {{ service }} --region={{ region }} --to-latest --quiet
 

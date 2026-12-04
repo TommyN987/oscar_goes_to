@@ -31,13 +31,16 @@ jobs:
             scripts/deploy-freeze.sh "$(TZ=Europe/Berlin date +%F)" >> "$GITHUB_OUTPUT"
           fi
 
-  deploy:
+  # Builds the release image, smoke-tests it, pushes it, and hands on the digest the push produced.
+  release:
     needs: freeze
     if: needs.freeze.outputs.frozen != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
+    outputs:
+      image: ${{ steps.push.outputs.image }}
     env:
       REGISTRY: europe-west1-docker.pkg.dev
       IMAGE_REF: europe-west1-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/gold-ballot/gold-ballot:${{ github.sha }}
@@ -56,5 +59,32 @@ jobs:
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
       - name: Log Docker in to the image repository
         run: gcloud auth configure-docker "$REGISTRY" --quiet
-      - run: just push-image "$IMAGE_REF"
-      - run: just deploy "$IMAGE_REF"
+      - id: push
+        name: Push the image and keep its digest
+        # An assignment fails the step when the push does; an `echo` around the substitution would not.
+        run: |
+          image=$(just push-image "$IMAGE_REF")
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+  # Deploys only the digest the release job pushed, never a tag (spec rule 3.4.3).
+  deploy:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        with:
+          tool: just
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Deploy the image by its digest
+        env:
+          IMAGE: ${{ needs.release.outputs.image }}
+        run: just deploy "$IMAGE"

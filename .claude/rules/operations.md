@@ -15,8 +15,10 @@ paths:
 - The Cloud Run service's settings live in the `deploy` recipe. A deploy never changes who may call the service.
 - `scripts/bootstrap-gcp.sh` is the record of everything created in Google Cloud. A new resource, role or secret goes into that script, which must stay safe to re-run; Tommy runs it.
 - Runtime secrets live in Secret Manager and reach the service through `--set-secrets`. No secret value enters the repo, a workflow file or a log.
+  Each is pinned to the version current at deploy, never `latest`, which Cloud Run would read again at each instance start; `just check-deploy` enforces it.
   A plain setting, such as `CANONICAL_ORIGIN`, reaches it through `--update-env-vars`.
-- No workflow uses `pull_request_target`. The deploy job is the only one with `id-token: write`.
+- No workflow uses `pull_request_target`. Only the `release` and `deploy` jobs of `deploy.yml` have `id-token: write`.
+- A deploy takes an image by its digest alone, the one the release job's push produced; `just deploy` refuses anything else.
 - A workflow pins every action GitHub does not own to a full commit SHA, with the version in a comment: `uses: owner/action@<sha> # v1.2.3`.
   SonarQube fails the pull request otherwise (`githubactions:S7637`). Dependabot moves the pins.
 - The Dockerfile uses no BuildKit-only syntax, because Tommy's Docker has no `buildx`.

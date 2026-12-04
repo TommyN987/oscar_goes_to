@@ -12,6 +12,8 @@ readonly DEPLOY_ACCOUNT="github-deploy"
 readonly DATABASE_URL_SECRET="database-url"
 readonly OTLP_ENDPOINT_SECRET="otlp-endpoint"
 readonly OTLP_HEADERS_SECRET="otlp-headers"
+readonly GOOGLE_CLIENT_SECRET_SECRET="google-client-secret"
+readonly ADMIN_EMAILS_SECRET="admin-emails"
 readonly IDENTITY_POOL="github"
 readonly IDENTITY_PROVIDER="oscar-goes-to"
 
@@ -83,7 +85,8 @@ setting() {
     printf '%s' "$value"
 }
 
-# Creates the secret from a setting, unless the secret already exists, and lets the runtime account read it.
+# Creates the secret from a setting, unless the secret already exists, lets the runtime account read it,
+# and lets the deploy account read its versions' numbers, not their values, to pin the newest one (`just deploy`).
 store_secret() {
     local secret=$1 setting_name=$2
     if ! exists gcloud secrets describe "$secret"; then
@@ -98,6 +101,8 @@ store_secret() {
     fi
     bind gcloud secrets add-iam-policy-binding "$secret" \
         --member="serviceAccount:$runtime_email" --role=roles/secretmanager.secretAccessor
+    bind gcloud secrets add-iam-policy-binding "$secret" \
+        --member="serviceAccount:$deploy_email" --role=roles/secretmanager.viewer
 }
 
 echo "Storing the runtime settings as secrets that only the runtime account may read."
@@ -107,6 +112,11 @@ store_secret "$DATABASE_URL_SECRET" NEON_DATABASE_URL
 # Grafana Cloud's OTLP gateway, and its `Authorization=Basic ...` header.
 store_secret "$OTLP_ENDPOINT_SECRET" GRAFANA_OTLP_ENDPOINT
 store_secret "$OTLP_HEADERS_SECRET" GRAFANA_OTLP_HEADERS
+# The secret of the OAuth client Google issued for the deployed app; its public ID is in the justfile.
+# The setting's name is not the app's, so a client in .env never switches `just dev` away from fake identity.
+store_secret "$GOOGLE_CLIENT_SECRET_SECRET" GOOGLE_OAUTH_CLIENT_SECRET
+# The admins' emails, comma-separated (spec rule 1.6.3, plan decision D21).
+store_secret "$ADMIN_EMAILS_SECRET" PRODUCTION_ADMIN_EMAILS
 
 echo "Letting workflows on main of $GITHUB_REPOSITORY, and nothing else, act as the deploy account."
 exists gcloud iam workload-identity-pools describe "$IDENTITY_POOL" --location=global ||

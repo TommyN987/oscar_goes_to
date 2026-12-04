@@ -5,20 +5,42 @@ The rules are in [package 2 of the specification](spec/2-foundation.md), section
 
 ## How a deploy happens
 
-A merge to `main` runs `.github/workflows/deploy.yml`.
+A merge to `main` runs `.github/workflows/deploy.yml`, in two jobs.
 
-1. It builds the release image and smoke-tests that image (`just smoke-image`).
+1. The `release` job builds the release image and smoke-tests that image (`just smoke-image`).
 2. It authenticates to Google Cloud without a stored key, through workload identity federation.
-3. It pushes the image to Artifact Registry (`just push-image`).
-4. It deploys the image and sends it all traffic (`just deploy`).
+3. It pushes the image to Artifact Registry, tagged with the commit, and hands on the digest the push produced (`just push-image`).
+4. The `deploy` job deploys that digest and sends it all traffic (`just deploy`).
+   `just deploy` refuses a reference that is not pinned by its digest alone, so no tag is ever deployed (spec rule 3.4.3).
 
 The service's settings live in the `deploy` recipe of the `justfile`:
 region `europe-west1`, at most one instance, scale to zero, request-based billing, 256 MiB, first-generation environment.
-The recipe also mounts three secrets as environment variables, so the service definition holds no secret value:
-`database-url` as `DATABASE_URL`, and `otlp-endpoint` and `otlp-headers` as `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS`.
-It sets one plain variable, `CANONICAL_ORIGIN`, to the service's primary URL, with `--update-env-vars`, which keeps a variable set by hand.
+The recipe also mounts five secrets as environment variables, so the service definition holds no secret value:
+
+- `database-url` as `DATABASE_URL`;
+- `otlp-endpoint` and `otlp-headers` as `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS`;
+- `google-client-secret` as `GOOGLE_CLIENT_SECRET`;
+- `admin-emails` as `ADMIN_EMAILS`.
+
+It sets two plain variables with `--update-env-vars`, which keeps a variable set by hand:
+`CANONICAL_ORIGIN`, the service's primary URL, and `GOOGLE_CLIENT_ID`, the OAuth client's public ID.
 Cloud Run also answers on a second URL; the app refuses every mutation from it (spec rule 3.2.6).
-It sets no Google client yet, so sign-in with Google answers 503 `sign_in_unavailable` until plan item P3.10 adds `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (plan decision D27).
+A sign-in started there fails too: Google returns to the primary URL, where the attempt's cookie is missing. Plan item P7.1 redirects that host.
+
+Cloud Run reads a secret into an environment variable each time an instance starts, not once per revision.
+So `just deploy` pins each mount to the secret's newest version number when it runs, never to `latest`.
+A new version therefore takes effect with the next deploy and not before, even after a cold start (spec rules 1.6.3 and 3.3.4),
+and `just rollback` brings back the values its revision had.
+`just check-deploy` runs the recipe against a stand-in `gcloud` and fails if a mount is not pinned.
+
+To change the admins, add a version, typing the addresses separated by commas and ending with Ctrl-D:
+
+```sh
+gcloud secrets versions add admin-emails --data-file=-
+```
+
+The app trims each entry, so the line's newline does no harm, and the addresses stay out of the shell's history.
+Then run the deploy workflow by hand, from the Actions tab or with `gh workflow run deploy.yml --ref main`.
 
 Each new revision connects to Neon and applies pending migrations before it serves.
 If that fails, the revision never becomes ready and the previous one keeps serving.
@@ -71,15 +93,32 @@ It needs `gcloud` logged in as a project owner, with the project as gcloud's con
 - the secrets `otlp-endpoint` and `otlp-headers`, read from `GRAFANA_OTLP_ENDPOINT` and `GRAFANA_OTLP_HEADERS`.
   Grafana Cloud shows both values for a stack under Connections, OpenTelemetry (OTLP):
   the endpoint looks like `https://otlp-gateway-<region>.grafana.net/otlp`, and the header like `Authorization=Basic <token>`.
-
-A secret that already exists is left alone. To change one, add a version: `gcloud secrets versions add <name> --data-file=-`.
-- `github-deploy`, the account GitHub deploys as: it may push images, deploy revisions, and run them as `gold-ballot-run`
+- the secret `google-client-secret`, read from `GOOGLE_OAUTH_CLIENT_SECRET`: the secret of the OAuth client in [Google sign-in](#google-sign-in).
+- the secret `admin-emails`, read from `PRODUCTION_ADMIN_EMAILS`: the admins' emails, separated by commas.
+- `github-deploy`, the account GitHub deploys as: it may push images, deploy revisions, run them as `gold-ballot-run`,
+  and read the secrets' version numbers, but not their values
 - an identity pool that lets only workflows on `main` of this repository act as `github-deploy`
+
+The settings' names are not the app's, so a value in `.env` never reaches `just dev`, which signs in through fake identity.
+A secret that already exists is left alone. To change one, add a version: `gcloud secrets versions add <name> --data-file=-`.
 
 It prints three values, stored as GitHub Actions variables:
 `GCP_PROJECT_ID`, `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_DEPLOY_SERVICE_ACCOUNT`.
 
 The first revision was deployed by hand on 2026-11-18, with `just smoke-image`, `just push-image` and `just deploy`.
+
+### Google sign-in
+
+The OAuth client lives in Google Auth Platform, in the same project, and was set up by Tommy on 2026-12-04:
+
+- **Audience:** External, published to production, so any Google account can sign in (spec rule 3.1.8).
+- **Branding:** the app name "The Gold Ballot", the service's primary URL as home page and authorized domain, and `/privacy` as privacy policy.
+  Without brand verification Google shows users the domain, not the name. Verification needs a domain Tommy owns,
+  so it becomes possible with P7.1, where it is Tommy's choice: no rule asks for it.
+  A logo would require verification, so there is none.
+- **Data Access:** `openid`, `email` and `profile`, all three non-sensitive, so publishing needs no verification.
+- **Clients:** one Web application client, whose only redirect URI is `https://gold-ballot-fb6vzzp42a-ew.a.run.app/api/session/sign-in/callback`.
+  Its ID is in the `justfile`, and its secret in Secret Manager.
 
 ### Public access
 
