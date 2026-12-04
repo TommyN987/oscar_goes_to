@@ -48,6 +48,8 @@ services:
       DATABASE_URL: postgres://gold_ballot@postgres:5432/gold_ballot_e2e
       PGPASSWORD: gold_ballot
       CANONICAL_ORIGIN: https://edge
+      # Any account signed in with this address is the admin; each test signs in an admin account of its own.
+      ADMIN_EMAILS: e2e-admin@example.com
       # Telemetry goes to the local Grafana, each span as it ends, tagged with the run for the scan that reads it back.
       OTEL_EXPORTER_OTLP_ENDPOINT: http://grafana:4318
       TELEMETRY_FLUSH_EACH_REQUEST: "true"

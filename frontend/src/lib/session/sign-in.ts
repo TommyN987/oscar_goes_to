@@ -10,8 +10,15 @@ export type SignInPage = typeof SIGN_IN_PAGE | `${typeof SIGN_IN_PAGE}?${string}
 /** The server's start of sign-in with Google, which sends the browser to Google's consent page. */
 const START_SIGN_IN = '/api/session/sign-in';
 
-/** What the sign-in page shows and where its sign-in ends, read from its query. */
-export type SignInPageData = { notice: NoticeContent | null; returnTo: string | null };
+/**
+ * What the sign-in page shows and where its sign-in ends, read from its query.
+ * `blocked` replaces the button and its notice with the refusal of an account the admin removed (spec rule 3.1.5).
+ */
+export type SignInPageData = {
+	notice: NoticeContent | null;
+	returnTo: string | null;
+	blocked: boolean;
+};
 
 /**
  * The messages for the `failure` the sign-in callback sends (spec rules 3.1.6 and 4.8.10.2).
@@ -60,6 +67,10 @@ export function signInPageFor(
 /** Reads the sign-in page's query. A `failure` the page does not know shows no message. */
 export function readSignInQuery(query: URLSearchParams): SignInPageData {
 	const failure = query.get('failure');
+	if (failure === 'blocked') {
+		// Another account's sign-in starts afresh: the removed player's page is not theirs to return to.
+		return { notice: null, returnTo: null, blocked: true };
+	}
 	const notice =
 		failure !== null && Object.hasOwn(FAILURES, failure)
 			? FAILURES[failure]
@@ -68,7 +79,7 @@ export function readSignInQuery(query: URLSearchParams): SignInPageData {
 				: query.get('account') === 'deleted'
 					? ACCOUNT_DELETED
 					: null;
-	return { notice, returnTo: query.get('return_to') };
+	return { notice, returnTo: query.get('return_to'), blocked: false };
 }
 
 /** Where the button sends the browser. The server keeps `returnTo` only if it is a path on this origin (spec rule 3.1.7). */
@@ -76,4 +87,9 @@ export function startSignInUrl(returnTo: string | null): string {
 	return returnTo === null
 		? START_SIGN_IN
 		: `${START_SIGN_IN}?${new URLSearchParams({ return_to: returnTo })}`;
+}
+
+/** Where "Use a different Google account" sends the browser: Google's account chooser first (spec rule 4.8.10.3). */
+export function startSignInChoosingAccount(): string {
+	return `${START_SIGN_IN}?${new URLSearchParams({ choose_account: 'true' })}`;
 }

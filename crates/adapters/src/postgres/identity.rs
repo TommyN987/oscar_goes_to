@@ -1,12 +1,16 @@
-//! Players and their sessions in Postgres.
+//! Players, their sessions and the blocked Google accounts in Postgres.
 
 use std::error::Error;
 
 use application::session_token::SessionTokenHash;
-use application::storage::{PlayerStore, SessionStore, StorageError, StoreDisplayNameError};
+use application::storage::{
+    AddOrRefreshPlayerError, DeleteAndBlockError, ListedPlayer, PlayerStore, SessionStore, StorageError,
+    StoreDisplayNameError,
+};
 use domain::player::{DisplayName, Player, PlayerId, PlayerName, VerifiedIdentity};
 use domain::time::UtcInstant;
 use sqlx::types::time::OffsetDateTime;
+use sqlx::{Postgres, Transaction};
 
 use super::PostgresStorage;
 use crate::telemetry;
@@ -26,6 +30,12 @@ fn timestamp(instant: UtcInstant) -> Result<OffsetDateTime, StorageError> {
     OffsetDateTime::from_unix_timestamp_nanos(nanos).map_err(storage_error)
 }
 
+/// The instant a stored timestamp names, to the millisecond, as the application wrote it.
+fn instant(stored: OffsetDateTime) -> Result<UtcInstant, StorageError> {
+    let millis = i64::try_from(stored.unix_timestamp_nanos() / 1_000_000).map_err(storage_error)?;
+    Ok(UtcInstant::from_millis_since_epoch(millis))
+}
+
 impl PlayerStore for PostgresStorage {
     #[tracing::instrument(
         name = "postgres.player.add_or_refresh",
@@ -36,8 +46,21 @@ impl PlayerStore for PostgresStorage {
         &self,
         identity: &VerifiedIdentity,
         now: UtcInstant,
-    ) -> Result<PlayerId, StorageError> {
-        sqlx::query_scalar!(
+    ) -> Result<PlayerId, AddOrRefreshPlayerError> {
+        let created_at = timestamp(now)?;
+        let mut transaction = self.database.begin().await.map_err(storage_error)?;
+        lock_account(&mut transaction, identity.subject()).await?;
+        let blocked = sqlx::query_scalar!(
+            r#"SELECT EXISTS (SELECT 1 FROM blocked_accounts WHERE google_subject = $1) AS "blocked!""#,
+            identity.subject()
+        )
+        .fetch_one(&mut *transaction)
+        .await
+        .map_err(storage_error)?;
+        if blocked {
+            return Err(AddOrRefreshPlayerError::Blocked);
+        }
+        let player = sqlx::query_scalar!(
             "INSERT INTO players (google_subject, email, suggested_name, created_at)
              VALUES ($1, $2, $3, $4)
              ON CONFLICT ON CONSTRAINT players_google_subject_unique DO UPDATE SET email = EXCLUDED.email
@@ -45,12 +68,13 @@ impl PlayerStore for PostgresStorage {
             identity.subject(),
             identity.email(),
             identity.name(),
-            timestamp(now)?,
+            created_at,
         )
-        .fetch_one(&self.database)
+        .fetch_one(&mut *transaction)
         .await
-        .map(PlayerId::new)
-        .map_err(storage_error)
+        .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(PlayerId::new(player))
     }
 
     #[tracing::instrument(
@@ -91,6 +115,90 @@ impl PlayerStore for PostgresStorage {
             .map_err(storage_error)?;
         Ok(())
     }
+
+    #[tracing::instrument(
+        name = "postgres.player.list",
+        skip_all,
+        fields(otel.kind = "client", db.system.name = "postgresql")
+    )]
+    async fn list_players(&self) -> Result<Vec<ListedPlayer>, StorageError> {
+        let rows =
+            sqlx::query!("SELECT id, email, display_name, created_at FROM players ORDER BY created_at DESC, id DESC")
+                .fetch_all(&self.database)
+                .await
+                .map_err(storage_error)?;
+        rows.into_iter()
+            .map(|row| {
+                Ok(ListedPlayer {
+                    id: PlayerId::new(row.id),
+                    email: row.email,
+                    display_name: row
+                        .display_name
+                        .map(|chosen| DisplayName::parse(&chosen).map_err(storage_error))
+                        .transpose()?,
+                    joined_at: instant(row.created_at)?,
+                })
+            })
+            .collect()
+    }
+
+    /// The player's row goes, and every row that references it with it, as `delete_player` says;
+    /// the block is written from what the deleted row held, in the same transaction.
+    #[tracing::instrument(
+        name = "postgres.player.delete_and_block",
+        skip_all,
+        fields(otel.kind = "client", db.system.name = "postgresql")
+    )]
+    async fn delete_and_block_player(&self, player: PlayerId, now: UtcInstant) -> Result<(), DeleteAndBlockError> {
+        let removed_at = timestamp(now)?;
+        let mut transaction = self.database.begin().await.map_err(storage_error)?;
+        let Some(subject) = sqlx::query_scalar!("SELECT google_subject FROM players WHERE id = $1", player.value())
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(storage_error)?
+        else {
+            return Err(DeleteAndBlockError::NoSuchPlayer);
+        };
+        lock_account(&mut transaction, &subject).await?;
+        // Another removal may have taken the player while this one waited for the lock.
+        let Some(deleted) = sqlx::query!(
+            "DELETE FROM players WHERE id = $1 RETURNING google_subject, email",
+            player.value()
+        )
+        .fetch_optional(&mut *transaction)
+        .await
+        .map_err(storage_error)?
+        else {
+            return Err(DeleteAndBlockError::NoSuchPlayer);
+        };
+        // A blocked account cannot be added again, as the lock makes sure, so its subject is blocked at most once.
+        sqlx::query!(
+            "INSERT INTO blocked_accounts (google_subject, email, removed_at) VALUES ($1, $2, $3)",
+            deleted.google_subject,
+            deleted.email,
+            removed_at,
+        )
+        .execute(&mut *transaction)
+        .await
+        .map_err(storage_error)?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(())
+    }
+}
+
+/// Holds the lock on the Google account keyed by `subject` until `transaction` ends.
+///
+/// Adding or refreshing a player and removing one take it before they read the account's state, so a sign-in
+/// never adds back a player whose removal is under way, and both take it before any row lock, so neither waits
+/// on the other in a cycle. It is a transaction-scoped advisory lock, on a 64-bit hash of the subject:
+/// two subjects that share a hash only wait for each other.
+async fn lock_account(transaction: &mut Transaction<'_, Postgres>, subject: &str) -> Result<(), StorageError> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(subject)
+        .execute(&mut **transaction)
+        .await
+        .map_err(storage_error)?;
+    Ok(())
 }
 
 /// The unique index on the display name's uniqueness key (migration `20261120200000_identity.sql`).

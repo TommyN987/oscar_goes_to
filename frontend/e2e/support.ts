@@ -43,6 +43,14 @@ export function newAccount(): Account {
 	return { subject: `e2e-${id}`, email: `e2e-${id}@example.com`, googleName: `Player ${id}` };
 }
 
+/**
+ * A Google account no other test uses, at the address `compose.yaml` makes the admin (spec rule 1.6.3).
+ * A player's email need not be unique, so each test has an admin of its own.
+ */
+export function newAdmin(): Account {
+	return { ...newAccount(), email: 'e2e-admin@example.com' };
+}
+
 /** The header a request from the app's own pages carries, so the mutation guard lets it through (spec rule 3.2.6). */
 export function sameOrigin() {
 	const origin = test.info().project.use.baseURL;
@@ -100,9 +108,9 @@ export async function chooseName(page: Page, name: string) {
 /** Opens `registered` as the visitor it is for, and waits until its heading shows. */
 export async function visit(page: Page, registered: RegisteredPage) {
 	if (registered.visitor !== 'signed-out') {
-		const account = newAccount();
+		const account = registered.visitor === 'admin' ? newAdmin() : newAccount();
 		await signIn(page, account);
-		if (registered.visitor === 'named') {
+		if (registered.visitor !== 'nameless') {
 			await chooseName(page, account.googleName);
 		}
 	}

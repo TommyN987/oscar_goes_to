@@ -57,10 +57,12 @@ pub struct PendingSignIn {
 /// The callback is a page the browser navigates to, so the server's own failure is one too (finding 2.7 of the
 /// P3.4 review).
 #[derive(Debug, Clone, Copy)]
-enum SignInFailure {
+pub(super) enum SignInFailure {
     Canceled,
     GoogleError,
     UnverifiedEmail,
+    /// The admin removed the account, so the sign-in page shows the refusal instead of the button (spec rule 3.1.5).
+    Blocked,
     ServerError,
 }
 
@@ -70,13 +72,14 @@ impl SignInFailure {
             Self::Canceled => "canceled",
             Self::GoogleError => "google_error",
             Self::UnverifiedEmail => "unverified_email",
+            Self::Blocked => "blocked",
             Self::ServerError => "server_error",
         }
     }
 
     /// Ends the attempt on the sign-in page, which says why. The attempt's return path, when it has one
     /// other than home, rides along, so a retry still ends where the visit began.
-    fn back_to_sign_in(self, return_path: Option<&ReturnPath>) -> Response {
+    pub(super) fn back_to_sign_in(self, return_path: Option<&ReturnPath>) -> Response {
         let mut query = url::form_urlencoded::Serializer::new(String::new());
         query.append_pair("failure", self.code());
         if let Some(path) = return_path.filter(|path| **path != ReturnPath::home()) {
@@ -98,6 +101,9 @@ impl ApiState {
 pub struct StartSignInQuery {
     /// A path on this origin to end on once signed in, such as `/ballot`. Anything else ends on `/`.
     return_to: Option<String>,
+    /// `true` asks Google to show its account chooser first, as the refusal of a removed account does
+    /// (spec rule 4.8.10.3).
+    choose_account: Option<bool>,
 }
 
 /// Start sign-in
@@ -121,9 +127,10 @@ pub async fn start_sign_in(
     query: Result<Query<StartSignInQuery>, axum::extract::rejection::QueryRejection>,
 ) -> Result<Response, ApiError> {
     let google = state.google_sign_in()?;
+    let query = query.ok().map(|Query(query)| query);
+    let choose_account = query.as_ref().and_then(|query| query.choose_account).unwrap_or(false);
     let return_path = query
-        .ok()
-        .and_then(|Query(query)| query.return_to)
+        .and_then(|query| query.return_to)
         .and_then(|candidate| ReturnPath::parse(&candidate))
         .unwrap_or_else(ReturnPath::home);
     let attempt = SignInAttempt::generate().map_err(|error| {
@@ -134,7 +141,7 @@ pub async fn start_sign_in(
         ApiError::internal()
     })?;
 
-    let consent_page = google.authorization_url(&attempt);
+    let consent_page = google.authorization_url(&attempt, choose_account);
     let pending = PendingSignIn { attempt, return_path };
     Ok((
         set_cookies([sign_in_cookie(&pending)]),
@@ -158,7 +165,8 @@ pub struct SignInCallbackQuery {
 ///
 /// Where Google sends the browser back. Signs the player in if the `state` is the attempt's and the ID token
 /// passes every check, then ends on the attempt's return path (spec rules 3.1.1, 3.1.2 and 3.1.7).
-/// Otherwise it ends on the sign-in page, whose `failure` says why (spec rule 3.1.6).
+/// Otherwise it ends on the sign-in page, whose `failure` says why (spec rule 3.1.6);
+/// a Google account the admin removed ends there as `blocked` (spec rule 3.1.5).
 #[utoipa::path(
     get,
     path = "/session/sign-in/callback",
@@ -166,7 +174,7 @@ pub struct SignInCallbackQuery {
     tag = "session",
     params(SignInCallbackQuery),
     responses(
-        (status = SEE_OTHER, description = "The return path once signed in, or `/sign-in?failure=` `canceled`, `google_error`, `unverified_email` or `server_error`, with the attempt's `return_to`.", headers(("Location" = String))),
+        (status = SEE_OTHER, description = "The return path once signed in, or `/sign-in?failure=` `canceled`, `google_error`, `unverified_email` or `server_error`, with the attempt's `return_to`; or `/sign-in?failure=blocked` for an account the admin removed.", headers(("Location" = String))),
         (status = SERVICE_UNAVAILABLE, description = "Sign-in with Google is not set up on this server.", body = ApiError),
     )
 )]
@@ -221,6 +229,8 @@ pub async fn sign_in_callback(
         )
             .into_response()),
         Err(SignInError::UnverifiedEmail(_)) => refuse(SignInFailure::UnverifiedEmail),
+        // A retry cannot succeed with this account, so the return path is dropped.
+        Err(SignInError::Blocked) => Ok(SignInFailure::Blocked.back_to_sign_in(None)),
         // The use case or the storage adapter has logged the cause.
         Err(SignInError::NoToken(_) | SignInError::Storage(_)) => refuse(SignInFailure::ServerError),
     }

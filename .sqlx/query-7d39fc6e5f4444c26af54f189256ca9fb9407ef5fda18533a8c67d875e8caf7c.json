@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM players WHERE id = $1 RETURNING google_subject, email",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "google_subject",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "players",
+            "name": "google_subject"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "players",
+            "name": "email"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "7d39fc6e5f4444c26af54f189256ca9fb9407ef5fda18533a8c67d875e8caf7c"
+}

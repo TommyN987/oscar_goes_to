@@ -427,6 +427,52 @@ async fn rule_3_1_6_an_unverified_email_returns_to_sign_in_as_unverified(databas
     assert_eq!(players, 0);
 }
 
+/// The refusal's "Use a different Google account" (spec rule 4.8.10.3) asks Google for its account chooser,
+/// so the removed account is not signed in again without a choice. Every other start lets Google decide.
+#[sqlx::test]
+async fn rule_4_8_10_3_a_start_that_chooses_an_account_asks_google_for_its_chooser(database: PgPool) {
+    let issuer = TestIssuer::start().await;
+    let app = google_app(database, &issuer);
+
+    let choosing = send(
+        &app,
+        Request::get(format!("{START}?choose_account=true"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    let plain = start(&app, None).await;
+
+    let choosing = Url::parse(location(&choosing)).unwrap();
+    let prompt = |url: &Url| {
+        url.query_pairs()
+            .find(|(key, _)| key == "prompt")
+            .map(|(_, value)| value.into_owned())
+    };
+    assert_eq!(prompt(&choosing).as_deref(), Some("select_account"));
+    assert_eq!(prompt(&plain.authorization), None);
+}
+
+/// Rule 3.1.5's redirect for an account the admin removed; the sign-in page shows the refusal.
+#[sqlx::test]
+async fn rule_3_1_5_a_blocked_account_returns_to_sign_in_as_blocked(database: PgPool) {
+    let issuer = TestIssuer::start().await;
+    let app = google_app(database.clone(), &issuer);
+    sqlx::query("INSERT INTO blocked_accounts (google_subject, email, removed_at) VALUES ('subject-pat', 'pat@example.com', now())")
+        .execute(&database)
+        .await
+        .unwrap();
+
+    let response = sign_in_with(&app, &issuer, |_| {}).await;
+
+    assert_refused_with(&response, "blocked");
+    let players: i64 = sqlx::query_scalar("SELECT count(*) FROM players")
+        .fetch_one(&database)
+        .await
+        .unwrap();
+    assert_eq!(players, 0);
+}
+
 #[sqlx::test]
 async fn rule_3_1_4_a_changed_google_email_updates_the_player_and_keeps_the_name(database: PgPool) {
     let issuer = TestIssuer::start().await;

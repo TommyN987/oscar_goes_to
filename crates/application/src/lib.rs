@@ -5,6 +5,7 @@
 
 pub mod account;
 pub mod actor;
+pub mod admin;
 pub mod admin_emails;
 pub mod clock;
 pub mod session;

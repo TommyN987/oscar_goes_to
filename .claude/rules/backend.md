@@ -27,7 +27,10 @@ paths:
 - The format of an environment variable is read in `config.rs`; `application` takes the values, such as a list of emails.
 - A type that holds a secret or a configured list, such as `SessionToken` or `AdminEmails`, writes its own `Debug` that hides the value.
   A type with a player's data, such as `Player` or `Actor`, derives `Debug` for test output and is never passed to a `tracing` macro; a span records `player.id` and nothing else about a player.
-- There is no unit-of-work abstraction: no use case writes two aggregates atomically.
+- There is no unit-of-work abstraction. Where two aggregates must change together, as removal deletes a player and blocks the account,
+  one storage method does both in one transaction, named for what it does: `delete_and_block_player`.
+  A sign-in and a removal of the same Google account each take the account's lock first (`lock_account` in
+  `postgres/identity.rs`), so a sign-in never adds back a player whose removal is under way.
 - Wire types belong to `adapters`. The domain carries no serialization or OpenAPI annotations.
 - Scores are derived on every read and never stored.
 

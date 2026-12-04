@@ -10,6 +10,9 @@
 mod account;
 #[cfg(feature = "fake-identity")]
 mod account_api;
+mod admin;
+#[cfg(feature = "fake-identity")]
+mod admin_api;
 #[cfg(feature = "fake-identity")]
 mod fake_sign_in;
 mod google_sign_in;

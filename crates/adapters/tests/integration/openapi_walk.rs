@@ -66,7 +66,7 @@ impl Operation {
     /// The request a page of the app would send, with no cookie: a mutation carries `{}`, which every
     /// mutation's guards accept, so the session is the first thing that can refuse it.
     fn request_from(&self, origin: &str, content_type: &str) -> Request<Body> {
-        let request = Request::builder().method(self.method.clone()).uri(&self.path);
+        let request = Request::builder().method(self.method.clone()).uri(self.concrete_path());
         if self.is_mutation() {
             request
                 .header(ORIGIN, origin)
@@ -76,6 +76,19 @@ impl Operation {
         } else {
             request.body(Body::empty()).unwrap()
         }
+    }
+
+    /// The path with each parameter, such as `{player_id}`, given the value `1`, so the request reaches the operation.
+    fn concrete_path(&self) -> String {
+        let mut path = String::new();
+        let mut rest = self.path.as_str();
+        while let Some(start) = rest.find('{') {
+            let end = rest[start..].find('}').expect("a parameter closes") + start;
+            path.push_str(&rest[..start]);
+            path.push('1');
+            rest = &rest[end + 1..];
+        }
+        path + rest
     }
 
     fn assert_declares(&self, status: StatusCode) {
@@ -210,18 +223,27 @@ async fn rule_3_2_6_every_mutation_refuses_a_form_post_and_a_foreign_origin_post
     }
 }
 
-/// Spec rule 3.3.3 walks the admin operations with a player's session. No admin operation exists yet;
-/// the first one fails this test until plan item P3.8 adds that walk.
-#[test]
-fn no_admin_operation_exists_before_the_walk_with_a_player_session() {
-    let admin_operations: Vec<String> = operations(&document())
+/// Spec rule 3.3.3: every admin operation, called with a player's session, is refused as `admin_only`.
+/// The mutations carry the app's origin and a JSON body, so only the actor can refuse them.
+#[cfg(feature = "fake-identity")]
+#[sqlx::test]
+async fn rule_3_3_3_every_admin_operation_refuses_a_player(database: PgPool) {
+    let app = app(database);
+    let player = crate::fake_sign_in::signed_in_cookie(&app).await;
+    let admin_operations: Vec<Operation> = operations(&document())
         .into_iter()
         .filter(|operation| operation.access == Access::Admin)
-        .map(|operation| operation.id)
         .collect();
+    assert!(!admin_operations.is_empty());
 
-    assert!(
-        admin_operations.is_empty(),
-        "{admin_operations:?} need the walk of spec rule 3.3.3 (plan item P3.8)"
-    );
+    for operation in &admin_operations {
+        let mut request = operation.request_from(APP_ORIGIN, "application/json");
+        request
+            .headers_mut()
+            .insert(axum::http::header::COOKIE, player.parse().unwrap());
+        let response = send(&app, request).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN, "`{}`", operation.id);
+        assert_eq!(body_json(response).await["code"], "admin_only", "`{}`", operation.id);
+        operation.assert_declares(StatusCode::FORBIDDEN);
+    }
 }

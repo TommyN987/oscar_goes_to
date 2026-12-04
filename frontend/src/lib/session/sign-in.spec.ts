@@ -3,6 +3,7 @@ import {
 	SIGN_IN_AFTER_DELETION,
 	readSignInQuery,
 	signInPageFor,
+	startSignInChoosingAccount,
 	startSignInUrl
 } from './sign-in.ts';
 
@@ -37,7 +38,8 @@ describe('readSignInQuery', () => {
 
 		expect(failed).toEqual({
 			notice: { tone: 'info', text: 'Sign-in was canceled. Try again when you’re ready.' },
-			returnTo: '/ballot'
+			returnTo: '/ballot',
+			blocked: false
 		});
 		expect(ended.notice?.text).toBe(
 			'You’ve been signed out. Sign in to pick up where you left off.'
@@ -51,7 +53,17 @@ describe('readSignInQuery', () => {
 		expect(new URL(SIGN_IN_AFTER_DELETION, 'https://app.example').pathname).toBe('/sign-in');
 		expect(readSignInQuery(query)).toEqual({
 			notice: { tone: 'success', text: 'Your account is deleted.' },
-			returnTo: null
+			returnTo: null,
+			blocked: false
+		});
+	});
+
+	/** Spec rule 3.1.5: a removed account's sign-in ends on the refusal, which replaces the button and its notice. */
+	it('reads a blocked account’s refusal, which returns nowhere', () => {
+		expect(readSignInQuery(new URLSearchParams('failure=blocked&return_to=%2Fballot'))).toEqual({
+			notice: null,
+			returnTo: null,
+			blocked: true
 		});
 	});
 
@@ -67,5 +79,12 @@ describe('startSignInUrl', () => {
 		expect(startSignInUrl('/ballot?category=best-picture')).toBe(
 			'/api/session/sign-in?return_to=%2Fballot%3Fcategory%3Dbest-picture'
 		);
+	});
+});
+
+/** Spec rule 4.8.10.3: "Use a different Google account" asks Google for its account chooser. */
+describe('startSignInChoosingAccount', () => {
+	it('asks the server for Google’s account chooser', () => {
+		expect(startSignInChoosingAccount()).toBe('/api/session/sign-in?choose_account=true');
 	});
 });

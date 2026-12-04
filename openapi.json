@@ -190,6 +190,178 @@
         }
       }
     },
+    "/api/admin/players": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List players",
+        "description": "Every player, newest first, with name, email and when they joined; for the admin only\n(spec rules 3.3.3, 3.5.3 and 4.8.8.1).",
+        "operationId": "list_players",
+        "responses": {
+          "200": {
+            "description": "Every player, newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminPlayer"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request carries no live session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The player is not the admin (`admin_only`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/players/{player_id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Remove a player",
+        "description": "Deletes the player with their predictions and sessions, and blocks their Google account, so their next sign-in\nends on the refusal; for the admin only, who cannot remove themself (spec rules 1.6.7, 3.2.5 and 4.8.8.3).",
+        "operationId": "remove_player",
+        "parameters": [
+          {
+            "name": "player_id",
+            "in": "path",
+            "description": "The player to remove.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyObject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The player is removed, and their Google account blocked."
+          },
+          "400": {
+            "description": "The body cannot be read as this operation's input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request carries no live session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request did not come from the app, or the player is not the admin (`admin_only`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No player has this ID (`player_not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The admin cannot remove themself (`cannot_remove_yourself`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not declared as JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -296,6 +468,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "choose_account",
+            "in": "query",
+            "description": "`true` asks Google to show its account chooser first, as the refusal of a removed account does\n(spec rule 4.8.10.3).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -338,7 +519,7 @@
           "session"
         ],
         "summary": "Sign-in callback",
-        "description": "Where Google sends the browser back. Signs the player in if the `state` is the attempt's and the ID token\npasses every check, then ends on the attempt's return path (spec rules 3.1.1, 3.1.2 and 3.1.7).\nOtherwise it ends on the sign-in page, whose `failure` says why (spec rule 3.1.6).",
+        "description": "Where Google sends the browser back. Signs the player in if the `state` is the attempt's and the ID token\npasses every check, then ends on the attempt's return path (spec rules 3.1.1, 3.1.2 and 3.1.7).\nOtherwise it ends on the sign-in page, whose `failure` says why (spec rule 3.1.6);\na Google account the admin removed ends there as `blocked` (spec rule 3.1.5).",
         "operationId": "sign_in_callback",
         "parameters": [
           {
@@ -371,7 +552,7 @@
         ],
         "responses": {
           "303": {
-            "description": "The return path once signed in, or `/sign-in?failure=` `canceled`, `google_error`, `unverified_email` or `server_error`, with the attempt's `return_to`.",
+            "description": "The return path once signed in, or `/sign-in?failure=` `canceled`, `google_error`, `unverified_email` or `server_error`, with the attempt's `return_to`; or `/sign-in?failure=blocked` for an account the admin removed.",
             "headers": {
               "Location": {
                 "schema": {
@@ -481,6 +662,37 @@
   },
   "components": {
     "schemas": {
+      "AdminPlayer": {
+        "type": "object",
+        "description": "A player as the admin's list shows them.",
+        "required": [
+          "id",
+          "display_name",
+          "email",
+          "joined_at"
+        ],
+        "properties": {
+          "display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null until the player has chosen one."
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "joined_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the player first signed in, in RFC 3339, UTC."
+          }
+        }
+      },
       "ApiError": {
         "type": "object",
         "required": [
@@ -529,7 +741,10 @@
           "method_not_allowed",
           "sign_in_unavailable",
           "display_name_taken",
-          "display_name_invalid"
+          "display_name_invalid",
+          "admin_only",
+          "cannot_remove_yourself",
+          "player_not_found"
         ]
       },
       "Liveness": {
@@ -550,6 +765,7 @@
         "required": [
           "player_id",
           "email",
+          "display_name",
           "is_admin"
         ],
         "properties": {
@@ -558,7 +774,7 @@
               "string",
               "null"
             ],
-            "description": "Absent until the player has chosen one."
+            "description": "Null until the player has chosen one."
           },
           "email": {
             "type": "string"

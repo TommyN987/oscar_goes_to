@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { startSignInUrl } from '#lib/session/sign-in.ts';
+	import { startSignInChoosingAccount, startSignInUrl } from '#lib/session/sign-in.ts';
 	import SignInScreen from './SignInScreen.svelte';
 	import type { PageProps } from './$types';
 
@@ -7,7 +7,9 @@
 
 	/** The start of sign-in is the server's page, outside the app's router, so the browser loads it. */
 	function continueWithGoogle() {
-		window.location.assign(startSignInUrl(data.returnTo));
+		window.location.assign(
+			data.blocked ? startSignInChoosingAccount() : startSignInUrl(data.returnTo)
+		);
 	}
 </script>
 
@@ -15,4 +17,4 @@
 	<title>Sign in · The Gold Ballot</title>
 </svelte:head>
 
-<SignInScreen notice={data.notice} oncontinue={continueWithGoogle} />
+<SignInScreen notice={data.notice} blocked={data.blocked} oncontinue={continueWithGoogle} />

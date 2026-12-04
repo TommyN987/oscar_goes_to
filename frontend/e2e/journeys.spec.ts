@@ -2,6 +2,7 @@ import {
 	chooseName,
 	expect,
 	newAccount,
+	newAdmin,
 	returnToFromButton,
 	sameOrigin,
 	signIn,
@@ -172,4 +173,59 @@ test('rule 4.8.11.1: the sign-in page’s link opens the privacy note, which a s
 	await expect(page).toHaveURL((url) => url.pathname === '/privacy');
 	await expect(page.getByRole('heading', { name: 'What we keep, and who sees it.' })).toBeVisible();
 	await expect(page).toHaveTitle('Privacy note · The Gold Ballot');
+});
+
+// Rule 1.6.7's removal and block; plan item P9.1 closes it once the leaderboard exists to leave.
+test('rules 4.8.8.2, 3.2.5, 3.1.5 and 4.8.10.3: the admin removes a player, whose session ends and whose sign-in is refused', async ({
+	page,
+	request
+}) => {
+	const player = newAccount();
+	await signIn(page, player);
+	await chooseName(page, player.googleName);
+	const session = (await page.context().cookies()).find(
+		(cookie) => cookie.name === '__Host-session'
+	);
+	expect(session, 'the browser holds a session cookie').toBeDefined();
+	await page.context().clearCookies();
+	const admin = newAdmin();
+	await signIn(page, admin);
+	await chooseName(page, admin.googleName);
+	await page.goto('/admin/players');
+	const row = page.getByRole('row').filter({ hasText: player.email });
+	await expect(row).toContainText(player.googleName);
+
+	await row.getByRole('button', { name: `Remove ${player.googleName}` }).click();
+	await page
+		.getByRole('dialog', { name: `Remove ${player.googleName}?` })
+		.getByRole('button', { name: 'Remove player' })
+		.click();
+
+	await expect(row).toHaveCount(0);
+	const oldSession = await request.get('/api/session', {
+		headers: { Cookie: `__Host-session=${session?.value}` }
+	});
+	expect(oldSession.status(), 'the removed player’s session has ended').toBe(401);
+	await page.context().clearCookies();
+	await signIn(page, player);
+	await expect(page).toHaveURL((url) => url.pathname === '/sign-in');
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'This account can’t join.' })
+	).toBeVisible();
+	// "Use a different Google account" asks Google for its account chooser; the test image has no Google to reach.
+	const isStart = (url: URL) => url.pathname === '/api/session/sign-in';
+	await page.route(isStart, (route) => route.abort());
+	const aborted = page.waitForEvent('requestfailed', (started) => isStart(new URL(started.url())));
+	await page.getByRole('button', { name: 'Use a different Google account' }).click();
+	expect(new URL((await aborted).url()).searchParams.get('choose_account')).toBe('true');
+});
+
+test('a player who opens the admin’s page goes home', async ({ page }) => {
+	const account = newAccount();
+	await signIn(page, account);
+	await chooseName(page, account.googleName);
+
+	await page.goto('/admin/players');
+
+	await expect(page).toHaveURL((url) => url.pathname === '/');
 });

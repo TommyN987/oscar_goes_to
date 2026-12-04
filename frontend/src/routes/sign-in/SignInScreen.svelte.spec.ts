@@ -7,7 +7,8 @@ import '../layout.css';
 
 /** The screen a visit to the sign-in page with `query` shows; `oncontinue` records the presses it reports. */
 function renderFor(query = '', oncontinue = vi.fn()) {
-	render(SignInScreen, { notice: readSignInQuery(new URLSearchParams(query)).notice, oncontinue });
+	const { notice, blocked } = readSignInQuery(new URLSearchParams(query));
+	render(SignInScreen, { notice, blocked, oncontinue });
 	return oncontinue;
 }
 
@@ -126,4 +127,19 @@ it('a page restored by Back offers the button again', async () => {
 	await expect.element(button()).toBeEnabled();
 	await button().click();
 	expect(oncontinue).toHaveBeenCalledTimes(2);
+});
+
+/** Rule 4.8.10.3: the refusal a removed account's sign-in ends on; the admin journey shows it is reached. */
+it('rule 4.8.10.3: a blocked account sees "This account can’t join." and a button for another account', async () => {
+	const oncontinue = renderFor('failure=blocked');
+
+	await expect
+		.element(page.getByRole('heading', { level: 1, name: 'This account can’t join.' }))
+		.toBeVisible();
+	await expect
+		.element(page.getByText('This Google account was removed from the game by the admin.'))
+		.toBeVisible();
+	await expect.element(button()).not.toBeInTheDocument();
+	await page.getByRole('button', { name: 'Use a different Google account' }).click();
+	expect(oncontinue).toHaveBeenCalledOnce();
 });

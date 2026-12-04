@@ -1,7 +1,8 @@
 //! The one JSON shape every API error shares (spec rule 6.4.1).
 
 use application::account::{DeleteAccountError, SetDisplayNameError};
-use application::actor::NotSignedIn;
+use application::actor::{AdminRefusal, NotSignedIn};
+use application::admin::{ListPlayersError, RemovePlayerError};
 use application::session::{SignInError, SignOutError};
 use application::storage::StorageError;
 use axum::Json;
@@ -38,6 +39,12 @@ pub enum ErrorCode {
     DisplayNameTaken,
     /// The display name is outside the bounds of spec rule 6.5.2.
     DisplayNameInvalid,
+    /// Only the admin may call the operation (spec rule 3.3.3).
+    AdminOnly,
+    /// The admin asked to remove themself (spec rule 4.8.8.3).
+    CannotRemoveYourself,
+    /// No player has the ID: removed or deleted meanwhile, or never there.
+    PlayerNotFound,
 }
 
 impl ErrorCode {
@@ -55,6 +62,9 @@ impl ErrorCode {
             Self::SignInUnavailable => StatusCode::SERVICE_UNAVAILABLE,
             Self::DisplayNameTaken => StatusCode::CONFLICT,
             Self::DisplayNameInvalid => StatusCode::BAD_REQUEST,
+            Self::AdminOnly => StatusCode::FORBIDDEN,
+            Self::CannotRemoveYourself => StatusCode::CONFLICT,
+            Self::PlayerNotFound => StatusCode::NOT_FOUND,
         }
     }
 }
@@ -127,9 +137,43 @@ impl From<SignInError> for ApiError {
             // No JSON route signs in with unverified claims: the callback redirects with `failure=unverified_email`,
             // and the fake route's claims are always verified. Reaching this is the server's own fault.
             SignInError::UnverifiedEmail(_) => Self::internal(),
+            // The callback and the fake route both redirect a blocked account to its refusal.
+            SignInError::Blocked => Self::internal(),
             // The use case has logged the cause.
             SignInError::NoToken(_) => Self::internal(),
             SignInError::Storage(failure) => failure.into(),
+        }
+    }
+}
+
+impl From<AdminRefusal> for ApiError {
+    fn from(refusal: AdminRefusal) -> Self {
+        match refusal {
+            AdminRefusal::NotSignedIn(refusal) => refusal.into(),
+            AdminRefusal::NotAdmin => Self::new(ErrorCode::AdminOnly, "Only the admin can do that."),
+        }
+    }
+}
+
+impl From<ListPlayersError> for ApiError {
+    fn from(error: ListPlayersError) -> Self {
+        match error {
+            ListPlayersError::Refused(refusal) => refusal.into(),
+            ListPlayersError::Storage(failure) => failure.into(),
+        }
+    }
+}
+
+/// The admin page shows the message in the confirmation it came from.
+impl From<RemovePlayerError> for ApiError {
+    fn from(error: RemovePlayerError) -> Self {
+        match error {
+            RemovePlayerError::Refused(refusal) => refusal.into(),
+            RemovePlayerError::Themself => Self::new(ErrorCode::CannotRemoveYourself, "You can’t remove yourself."),
+            RemovePlayerError::NoSuchPlayer => {
+                Self::new(ErrorCode::PlayerNotFound, "That player has already left the game.")
+            }
+            RemovePlayerError::Storage(failure) => failure.into(),
         }
     }
 }
