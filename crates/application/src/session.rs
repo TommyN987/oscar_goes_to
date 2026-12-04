@@ -10,7 +10,7 @@ use crate::actor::{Actor, NotSignedIn};
 use crate::admin_emails::AdminEmails;
 use crate::clock::Clock;
 use crate::session_token::{RandomnessUnavailable, SessionToken};
-use crate::storage::{PlayerStore, SessionStore, StorageError};
+use crate::storage::{AddOrRefreshPlayerError, PlayerStore, SessionStore, StorageError};
 
 /// Why a sign-in did not happen.
 #[derive(Debug, thiserror::Error)]
@@ -18,6 +18,9 @@ pub enum SignInError {
     /// The provider has not verified the email, so it cannot key a player (spec rule 1.6.1).
     #[error(transparent)]
     UnverifiedEmail(#[from] UnverifiedEmail),
+    /// The admin removed this Google account from the game (spec rules 1.6.7 and 3.1.5).
+    #[error("the Google account is blocked")]
+    Blocked,
     #[error(transparent)]
     NoToken(#[from] RandomnessUnavailable),
     #[error(transparent)]
@@ -26,7 +29,7 @@ pub enum SignInError {
 
 /// Signs in the person the provider's `claims` describe and returns the token of their new session.
 ///
-/// Claims without a verified email are refused before anything is written.
+/// Claims without a verified email, and a Google account the admin has blocked, are refused before anything is written.
 /// The session the browser `presented`, if any, is ended: every sign-in gets a new ID (spec rule 3.2.3).
 /// The player's sessions on other devices stay.
 /// The token is generated before anything is written, so a failure to generate it changes nothing.
@@ -44,7 +47,14 @@ pub async fn sign_in<S: PlayerStore + SessionStore>(
         tracing::error!(error = error as &dyn Error, "no session token could be generated");
     })?;
     let now = clock.now();
-    let player = storage.add_or_refresh_player(&identity, now).await?;
+    let player = match storage.add_or_refresh_player(&identity, now).await {
+        Ok(player) => player,
+        Err(AddOrRefreshPlayerError::Blocked) => {
+            tracing::info!("the admin has blocked this Google account, so nobody is signed in");
+            return Err(SignInError::Blocked);
+        }
+        Err(AddOrRefreshPlayerError::Storage(failure)) => return Err(failure.into()),
+    };
     tracing::Span::current().record("player.id", player.value());
 
     if let Some(presented) = presented {

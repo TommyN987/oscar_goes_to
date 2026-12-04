@@ -191,8 +191,9 @@ impl GoogleSignIn {
         })
     }
 
-    /// Google's consent page for `attempt` (spec rule 3.1.1).
-    pub fn authorization_url(&self, attempt: &SignInAttempt) -> Url {
+    /// Google's consent page for `attempt` (spec rule 3.1.1). With `choose_account`, Google first shows its account
+    /// chooser, even when one account is signed in (spec rule 4.8.10.3).
+    pub fn authorization_url(&self, attempt: &SignInAttempt, choose_account: bool) -> Url {
         let mut url = self.authorization.clone();
         url.query_pairs_mut()
             .append_pair("response_type", "code")
@@ -203,6 +204,9 @@ impl GoogleSignIn {
             .append_pair("nonce", attempt.nonce())
             .append_pair("code_challenge", &attempt.code_challenge())
             .append_pair("code_challenge_method", "S256");
+        if choose_account {
+            url.query_pairs_mut().append_pair("prompt", "select_account");
+        }
         url
     }
 

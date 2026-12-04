@@ -55,7 +55,8 @@ impl FromRequestParts<ApiState> for SignedInActor {
 pub struct WhoAmI {
     player_id: i64,
     email: String,
-    /// Absent until the player has chosen one.
+    /// Null until the player has chosen one.
+    #[schema(required = true)]
     display_name: Option<String>,
     /// The name to offer while the player has chosen none.
     suggested_name: Option<String>,

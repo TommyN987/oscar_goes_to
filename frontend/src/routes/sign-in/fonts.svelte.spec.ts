@@ -6,7 +6,7 @@ import '../layout.css';
 
 /** The rest of rule 4.7.2: `scripts/smoke-image.sh` pins the policy of the one shell every page shares, which lets no font come from another origin. */
 it('rule 4.7.2: the page sets its text in Bodoni Moda and Inter, loaded from its own origin and no font host', async () => {
-	render(SignInScreen, { notice: null, oncontinue: () => {} });
+	render(SignInScreen, { notice: null, blocked: false, oncontinue: () => {} });
 	await expect.element(page.getByRole('heading', { name: 'The ballot is yours.' })).toBeVisible();
 	await document.fonts.ready;
 

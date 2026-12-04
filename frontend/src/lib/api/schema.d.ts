@@ -46,6 +46,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List players
+         * @description Every player, newest first, with name, email and when they joined; for the admin only
+         *     (spec rules 3.3.3, 3.5.3 and 4.8.8.1).
+         */
+        get: operations["list_players"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/players/{player_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a player
+         * @description Deletes the player with their predictions and sessions, and blocks their Google account, so their next sign-in
+         *     ends on the refusal; for the admin only, who cannot remove themself (spec rules 1.6.7, 3.2.5 and 4.8.8.3).
+         */
+        delete: operations["remove_player"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -138,7 +180,8 @@ export interface paths {
          * Sign-in callback
          * @description Where Google sends the browser back. Signs the player in if the `state` is the attempt's and the ID token
          *     passes every check, then ends on the attempt's return path (spec rules 3.1.1, 3.1.2 and 3.1.7).
-         *     Otherwise it ends on the sign-in page, whose `failure` says why (spec rule 3.1.6).
+         *     Otherwise it ends on the sign-in page, whose `failure` says why (spec rule 3.1.6);
+         *     a Google account the admin removed ends there as `blocked` (spec rule 3.1.5).
          */
         get: operations["sign_in_callback"];
         put?: never;
@@ -173,6 +216,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description A player as the admin's list shows them. */
+        AdminPlayer: {
+            /** @description Null until the player has chosen one. */
+            display_name: string | null;
+            email: string;
+            /** Format: int64 */
+            id: number;
+            /**
+             * Format: date-time
+             * @description When the player first signed in, in RFC 3339, UTC.
+             */
+            joined_at: string;
+        };
         ApiError: {
             code: components["schemas"]["ErrorCode"];
             message: string;
@@ -191,15 +247,15 @@ export interface components {
          * @description A stable, machine-readable error code. Clients branch on it, so a code is never renamed.
          * @enum {string}
          */
-        ErrorCode: "not_found" | "payload_too_large" | "database_unavailable" | "not_signed_in" | "session_ended" | "internal" | "origin_refused" | "json_required" | "invalid_body" | "method_not_allowed" | "sign_in_unavailable" | "display_name_taken" | "display_name_invalid";
+        ErrorCode: "not_found" | "payload_too_large" | "database_unavailable" | "not_signed_in" | "session_ended" | "internal" | "origin_refused" | "json_required" | "invalid_body" | "method_not_allowed" | "sign_in_unavailable" | "display_name_taken" | "display_name_invalid" | "admin_only" | "cannot_remove_yourself" | "player_not_found";
         Liveness: {
             /** @example ok */
             status: string;
         };
         /** @description The signed-in player, as only that player sees themself. */
         WhoAmI: {
-            /** @description Absent until the player has chosen one. */
-            display_name?: string | null;
+            /** @description Null until the player has chosen one. */
+            display_name: string | null;
             email: string;
             is_admin: boolean;
             /** Format: int64 */
@@ -377,6 +433,150 @@ export interface operations {
             };
         };
     };
+    list_players: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every player, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPlayer"][];
+                };
+            };
+            /** @description The request carries no live session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The player is not the admin (`admin_only`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The server failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    remove_player: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The player to remove. */
+                player_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmptyObject"];
+            };
+        };
+        responses: {
+            /** @description The player is removed, and their Google account blocked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body cannot be read as this operation's input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The request carries no live session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The request did not come from the app, or the player is not the admin (`admin_only`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No player has this ID (`player_not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The admin cannot remove themself (`cannot_remove_yourself`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The body is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The body is not declared as JSON. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The server failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     liveness: {
         parameters: {
             query?: never;
@@ -467,6 +667,11 @@ export interface operations {
             query?: {
                 /** @description A path on this origin to end on once signed in, such as `/ballot`. Anything else ends on `/`. */
                 return_to?: string;
+                /**
+                 * @description `true` asks Google to show its account chooser first, as the refusal of a removed account does
+                 *     (spec rule 4.8.10.3).
+                 */
+                choose_account?: boolean;
             };
             header?: never;
             path?: never;
@@ -518,7 +723,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The return path once signed in, or `/sign-in?failure=` `canceled`, `google_error`, `unverified_email` or `server_error`, with the attempt's `return_to`. */
+            /** @description The return path once signed in, or `/sign-in?failure=` `canceled`, `google_error`, `unverified_email` or `server_error`, with the attempt's `return_to`; or `/sign-in?failure=blocked` for an account the admin removed. */
             303: {
                 headers: {
                     Location?: string;

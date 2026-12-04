@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ConfirmDialog from '#lib/ui/ConfirmDialog.svelte';
 	import DisplayNameField from '#lib/ui/DisplayNameField.svelte';
 	import Notice, { type NoticeContent } from '#lib/ui/Notice.svelte';
 
@@ -44,10 +45,7 @@
 	 */
 	let typedName = $derived(storedName);
 
-	let confirmation: HTMLDialogElement;
-	const id = $props.id();
-	const confirmationHeadingId = `${id}-confirmation`;
-	const confirmationBodyId = `${id}-confirmation-body`;
+	let confirmation: ConfirmDialog;
 </script>
 
 <main class="mx-auto flex w-full max-w-5xl flex-col gap-10 px-6 py-12">
@@ -115,7 +113,7 @@
 				type="button"
 				class="btn btn-block btn-outline btn-error btn-lg"
 				disabled={busy}
-				onclick={() => confirmation.showModal()}
+				onclick={() => confirmation.open()}
 				{@attach (button) => {
 					// The confirmation returned focus here, and then the request disabled the button; focus went nowhere.
 					if (deletionNotice !== null && !busy) {
@@ -132,31 +130,11 @@
 	</div>
 </main>
 
-<!-- Escape closes it as Back does. -->
-<dialog
+<ConfirmDialog
 	bind:this={confirmation}
-	class="modal"
-	aria-labelledby={confirmationHeadingId}
-	aria-describedby={confirmationBodyId}
->
-	<div class="modal-box flex flex-col gap-4">
-		<p class="text-xs font-medium tracking-[0.1em] text-accent uppercase">Leaving the game</p>
-		<h2 id={confirmationHeadingId} class="font-display text-2xl">Delete your account?</h2>
-		<p id={confirmationBodyId} class="text-lg">
-			Your account, your predictions and your favorites are removed. This cannot be undone.
-		</p>
-		<form method="dialog" class="modal-action">
-			<button class="btn">Back</button>
-			<button
-				type="button"
-				class="btn btn-outline btn-error"
-				onclick={() => {
-					confirmation.close();
-					ondelete();
-				}}
-			>
-				Yes, delete everything
-			</button>
-		</form>
-	</div>
-</dialog>
+	eyebrow="Leaving the game"
+	heading="Delete your account?"
+	body="Your account, your predictions and your favorites are removed. This cannot be undone."
+	confirmLabel="Yes, delete everything"
+	onconfirm={ondelete}
+/>

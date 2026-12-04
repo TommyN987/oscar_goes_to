@@ -19,11 +19,13 @@ pub trait PlayerStore: Sync {
     ///
     /// Afterwards the stored email is the identity's. A display name already chosen is left alone,
     /// and the provider's name is kept as a suggestion only when the player is added.
+    /// Refused as `Blocked`, writing nothing, when the admin has removed the Google account (spec rule 1.6.7).
+    /// A removal of the same account under way is waited for, so it is never undone.
     fn add_or_refresh_player(
         &self,
         identity: &VerifiedIdentity,
         now: UtcInstant,
-    ) -> impl Future<Output = Result<PlayerId, StorageError>> + Send;
+    ) -> impl Future<Output = Result<PlayerId, AddOrRefreshPlayerError>> + Send;
 
     /// Gives `player` the display name `name`, and drops the provider's name kept as a suggestion (spec rule 3.5.1).
     ///
@@ -39,6 +41,47 @@ pub trait PlayerStore: Sync {
     /// Deletes `player` and every row that references them: each such row is deleted with the player,
     /// or loses its reference (spec rule 1.6.6). Deleting a player that does not exist is not an error.
     fn delete_player(&self, player: PlayerId) -> impl Future<Output = Result<(), StorageError>> + Send;
+
+    /// Every player, newest first: by the instant they joined, and the later added first when two share it.
+    fn list_players(&self) -> impl Future<Output = Result<Vec<ListedPlayer>, StorageError>> + Send;
+
+    /// Deletes `player` as `delete_player` does, and blocks their Google account from `now` on (spec rule 1.6.7):
+    /// both or neither, in one transaction.
+    /// Refused as `NoSuchPlayer` when the player does not exist, and then nothing is blocked.
+    /// A sign-in of the same account under way is waited for.
+    fn delete_and_block_player(
+        &self,
+        player: PlayerId,
+        now: UtcInstant,
+    ) -> impl Future<Output = Result<(), DeleteAndBlockError>> + Send;
+}
+
+/// A player as the admin's list shows them (spec rule 4.8.8.1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListedPlayer {
+    pub id: PlayerId,
+    pub email: String,
+    /// `None` until the player has chosen one.
+    pub display_name: Option<DisplayName>,
+    pub joined_at: UtcInstant,
+}
+
+/// Why a player was not added or refreshed.
+#[derive(Debug, thiserror::Error)]
+pub enum AddOrRefreshPlayerError {
+    #[error("the Google account is blocked")]
+    Blocked,
+    #[error(transparent)]
+    Storage(#[from] StorageError),
+}
+
+/// Why a player was not deleted and blocked.
+#[derive(Debug, thiserror::Error)]
+pub enum DeleteAndBlockError {
+    #[error("the player does not exist")]
+    NoSuchPlayer,
+    #[error(transparent)]
+    Storage(#[from] StorageError),
 }
 
 /// Why a display name was not stored.

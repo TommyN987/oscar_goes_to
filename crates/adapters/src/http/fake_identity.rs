@@ -3,7 +3,7 @@
 //! This module is compiled only with the `fake-identity` feature, which the release image is built without
 //! (spec rule 3.4.1). It is no API operation, so `openapi.json` never lists it (spec rule 4.6.1).
 
-use application::session;
+use application::session::{self, SignInError};
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
@@ -14,7 +14,7 @@ use super::ApiState;
 use super::cookies::{SetCookies, presented_token, session_cookie, set_cookies};
 use super::error::ApiError;
 use super::json_body::ApiJson;
-use super::sign_in::ReturnPath;
+use super::sign_in::{ReturnPath, SignInFailure};
 
 /// Where the route sits under `/api`. `scripts/smoke-image.sh` probes the same path on the release image.
 pub const PATH: &str = "/fake-identity/sign-in";
@@ -45,13 +45,18 @@ pub async fn sign_in(
         name: chosen.name,
     };
 
-    let token = session::sign_in(
+    let signed_in = session::sign_in(
         claims,
         presented_token(&headers).as_ref(),
         &state.storage,
         state.clock.as_ref(),
     )
-    .await?;
+    .await;
+    // A removed account ends on its refusal, as the callback's does (spec rule 3.1.5).
+    if matches!(signed_in, Err(SignInError::Blocked)) {
+        return Ok(SignInFailure::Blocked.back_to_sign_in(None));
+    }
+    let token = signed_in?;
     let cookies: SetCookies<1> = set_cookies([session_cookie(&token)]);
     // Given a return path, the answer ends there like the callback's; without one, it only sets the cookie.
     Ok(match return_path {
