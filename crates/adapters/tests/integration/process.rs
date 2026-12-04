@@ -526,7 +526,7 @@ fn rule_3_4_2_a_fake_identity_build_exits_non_zero_on_cloud_run() {
 }
 
 /// The part of spec rule 2.7.2 a fake collector can show: the three levels nest in one trace.
-/// Plan item P3.6.2 closes the rule by reading such a trace back from Grafana.
+/// Plan item P3.6.2 closes the rule by reading such a trace back from Grafana, in `frontend/e2e/telemetry.spec.ts`.
 /// Needs the Postgres named by `DATABASE_URL`, like the other tests.
 #[cfg(feature = "fake-identity")]
 #[test]

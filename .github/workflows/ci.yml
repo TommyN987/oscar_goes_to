@@ -99,7 +99,8 @@ jobs:
           tool: just
       - run: just smoke-image
 
-  # The journeys in Chromium, Firefox and WebKit, on the test image (spec rules 2.3.4 and 6.2.2).
+  # The journeys in Chromium, Firefox and WebKit, on the test image (spec rules 2.3.4 and 6.2.2),
+  # then the run's telemetry, read back from the local Grafana (spec rules 2.7.2, 2.7.6 and 6.5.6).
   # Node fills frontend/node_modules, which the Playwright container mounts; the browsers come with that container.
   e2e:
     runs-on: ubuntu-latest
