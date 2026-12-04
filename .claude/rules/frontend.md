@@ -19,7 +19,8 @@ paths:
 - A page that needs a signed-in player sits in the `(player)` route group, whose layout sends a signed-out visit to sign-in (spec rule 4.5.1).
   A page a signed-out visitor may read, such as sign-in or the privacy note, sits outside it.
   Inside it, a page that needs a display name sits in the `(named)` group, which sends a nameless player to the name step (spec rule 4.8.2.4).
-  A change to the player reruns the signed-in layout through `goto(..., { invalidate: [SESSION_DEPENDENCY] })`.
+  A change to the player reruns the signed-in layout: through `invalidate(SESSION_DEPENDENCY)` on a page that stays,
+  or `goto(..., { invalidate: [SESSION_DEPENDENCY] })` when it moves on.
 - Components live beside their route. `src/lib` holds only `api`, `session` and `ui`; a component moves to `lib/ui` when a second route needs it.
 - Only `src/lib/api` holds the API client instance; everything else imports its operation functions. ESLint enforces this.
   Generated types may be imported anywhere.

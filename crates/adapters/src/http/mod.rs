@@ -97,6 +97,7 @@ fn api() -> OpenApiRouter<ApiState> {
         .routes(routes!(session::who_am_i))
         .routes(routes!(session::sign_out))
         .routes(routes!(account::set_display_name))
+        .routes(routes!(account::delete_my_account))
         .routes(routes!(sign_in::start_sign_in))
         .routes(routes!(sign_in::sign_in_callback))
         .fallback(error::unknown_operation);

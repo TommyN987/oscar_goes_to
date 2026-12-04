@@ -107,8 +107,8 @@ async fn rule_3_2_3_a_sign_in_ends_the_presented_session_and_no_other(database: 
     assert!(matches!(actor_of(&phone, &storage, &clock).await, Actor::Player(_)));
 }
 
-/// Sign-out's part of spec rule 3.2.5. Deletion's part comes with plan item P3.7,
-/// and P3.8 closes the rule with removal's.
+/// Sign-out's part of spec rule 3.2.5. Deletion's part is in `account.rs` and `account_api.rs`,
+/// and plan item P3.8 closes the rule with removal's.
 #[sqlx::test]
 async fn rule_3_2_5_sign_out_ends_all_of_the_players_sessions(database: PgPool) {
     let storage = PostgresStorage::new(database);

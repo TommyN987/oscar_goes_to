@@ -110,3 +110,54 @@ test('rules 6.4.4 and 4.8.10.4: a session ended elsewhere leads to sign-in, with
 	await expect(page).toHaveURL((url) => url.pathname === '/name');
 	await expect(page.getByRole('heading', { name: nameStep })).toBeVisible();
 });
+
+test('rules 4.5.7 and 4.8.9.1: settings changes the display name, and a duplicate shows the name step’s message', async ({
+	page
+}) => {
+	const other = newAccount();
+	await signIn(page, other);
+	await chooseName(page, other.googleName);
+	await page.context().clearCookies();
+	const account = newAccount();
+	await signIn(page, account);
+	await chooseName(page, account.googleName);
+	await page.goto('/settings');
+	const field = page.getByRole('textbox', { name: 'Display name' });
+	const save = page.getByRole('button', { name: 'Save' });
+
+	await field.fill(other.googleName.toUpperCase());
+	await save.click();
+	await expect(field).toHaveAccessibleDescription(/^That name is taken\. Try another\./);
+
+	// The server trims the name; the field shows it as stored once the signed-in layout has read the player again.
+	const renamed = `${account.googleName} 2`;
+	await field.fill(`  ${renamed}  `);
+	await save.click();
+	await expect(page.getByRole('status')).toHaveText('Saved.');
+	await expect(field).toHaveValue(renamed);
+	await page.reload();
+	await expect(field).toHaveValue(renamed);
+});
+
+test('rules 4.5.7 and 4.8.9.4: deleting the account asks first, and ends on sign-in with "Your account is deleted."', async ({
+	page
+}) => {
+	const account = newAccount();
+	await signIn(page, account);
+	await chooseName(page, account.googleName);
+	await page.goto('/settings');
+
+	await page.getByRole('button', { name: 'Delete my account' }).click();
+	await page
+		.getByRole('dialog', { name: 'Delete your account?' })
+		.getByRole('button', { name: 'Yes, delete everything' })
+		.click();
+
+	await expect(page).toHaveURL((url) => url.pathname === '/sign-in');
+	await expect(page.getByText('Your account is deleted.')).toBeVisible();
+	await page.goto('/settings');
+	await expect(page).toHaveURL((url) => url.pathname === '/sign-in');
+	// The account is gone, not blocked: signing in again starts over, at the name step.
+	await signIn(page, account);
+	await expect(page.getByRole('heading', { name: nameStep })).toBeVisible();
+});

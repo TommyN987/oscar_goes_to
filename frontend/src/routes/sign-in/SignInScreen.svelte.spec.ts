@@ -62,6 +62,15 @@ it('an ended session is told it was signed out', async () => {
 		.toBeVisible();
 });
 
+/** Rule 4.8.9.4's message; the deletion journey of plan item P3.7 closes the rule. */
+it('a deleted account is told so, as a status in the success tone', async () => {
+	renderFor('account=deleted');
+
+	const status = page.getByRole('status');
+	await expect.element(status).toHaveTextContent('Your account is deleted.');
+	await expect.element(status).toHaveClass(/alert-success/);
+});
+
 it('a plain visit shows no message', async () => {
 	renderFor();
 

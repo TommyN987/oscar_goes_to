@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import DisplayNameField from '#lib/ui/DisplayNameField.svelte';
 	import Notice, { type NoticeContent } from '#lib/ui/Notice.svelte';
 	import TwoPanel from '#lib/ui/TwoPanel.svelte';
 
@@ -31,10 +32,6 @@
 	 * whatever else the page passes in.
 	 */
 	let displayName = $state(untrack(() => prefill));
-
-	const id = $props.id();
-	const errorId = `${id}-error`;
-	const ruleId = `${id}-rule`;
 </script>
 
 <TwoPanel>
@@ -53,43 +50,7 @@
 			onsubmit(displayName);
 		}}
 	>
-		<div class="fieldset">
-			<label class="fieldset-legend" for={id}>Display name</label>
-			<input
-				{id}
-				class={['input w-full', fieldError !== null && 'input-error']}
-				autocomplete="nickname"
-				required
-				bind:value={displayName}
-				{@attach (input) => {
-					// A refused name is read out: focus returns to the field, which the message describes.
-					// The pressed button was disabled while saving, so focus had nowhere else to go.
-					if (fieldError !== null) {
-						input.focus();
-					}
-				}}
-				aria-invalid={fieldError !== null}
-				aria-describedby={fieldError === null ? ruleId : `${errorId} ${ruleId}`}
-			/>
-			{#if fieldError !== null}
-				<p id={errorId} class="flex items-center gap-2 text-error">
-					<svg
-						class="size-4 shrink-0"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.5"
-						stroke-linecap="round"
-						aria-hidden="true"
-					>
-						<circle cx="12" cy="12" r="9" />
-						<path d="M12 8v5M12 16.5v.01" />
-					</svg>
-					<span>{fieldError}</span>
-				</p>
-			{/if}
-			<p id={ruleId} class="label">1–40 characters, must be unique</p>
-		</div>
+		<DisplayNameField bind:value={displayName} {fieldError} />
 		{#if notice}
 			<Notice {notice} />
 		{/if}

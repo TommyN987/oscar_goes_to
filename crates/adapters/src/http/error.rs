@@ -1,6 +1,6 @@
 //! The one JSON shape every API error shares (spec rule 6.4.1).
 
-use application::account::SetDisplayNameError;
+use application::account::{DeleteAccountError, SetDisplayNameError};
 use application::actor::NotSignedIn;
 use application::session::{SignInError, SignOutError};
 use application::storage::StorageError;
@@ -142,6 +142,15 @@ impl From<SetDisplayNameError> for ApiError {
             SetDisplayNameError::Invalid(_) => Self::new(ErrorCode::DisplayNameInvalid, "Use 1–40 characters."),
             SetDisplayNameError::Taken => Self::new(ErrorCode::DisplayNameTaken, "That name is taken. Try another."),
             SetDisplayNameError::Storage(failure) => failure.into(),
+        }
+    }
+}
+
+impl From<DeleteAccountError> for ApiError {
+    fn from(error: DeleteAccountError) -> Self {
+        match error {
+            DeleteAccountError::NotSignedIn(refusal) => refusal.into(),
+            DeleteAccountError::Storage(failure) => failure.into(),
         }
     }
 }

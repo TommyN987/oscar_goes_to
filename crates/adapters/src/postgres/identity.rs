@@ -77,6 +77,20 @@ impl PlayerStore for PostgresStorage {
             Err(failure) => Err(storage_error(failure).into()),
         }
     }
+
+    /// Every foreign key to `players` cascades or nulls on delete, so one statement removes the player's references.
+    #[tracing::instrument(
+        name = "postgres.player.delete",
+        skip_all,
+        fields(otel.kind = "client", db.system.name = "postgresql")
+    )]
+    async fn delete_player(&self, player: PlayerId) -> Result<(), StorageError> {
+        sqlx::query!("DELETE FROM players WHERE id = $1", player.value())
+            .execute(&self.database)
+            .await
+            .map_err(storage_error)?;
+        Ok(())
+    }
 }
 
 /// The unique index on the display name's uniqueness key (migration `20261120200000_identity.sql`).

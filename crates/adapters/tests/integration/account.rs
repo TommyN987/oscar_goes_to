@@ -1,7 +1,8 @@
-//! The account use cases on real Postgres: choosing a display name (spec rules 1.6.2 and 3.1.3).
+//! The account use cases on real Postgres: choosing a display name (spec rules 1.6.2 and 3.1.3)
+//! and deleting the account (spec rule 1.6.6).
 
 use adapters::postgres::PostgresStorage;
-use application::account::{SetDisplayNameError, set_display_name};
+use application::account::{DeleteAccountError, SetDisplayNameError, delete_account, set_display_name};
 use application::actor::Actor;
 use application::admin_emails::AdminEmails;
 use application::session::{authenticate, sign_in};
@@ -135,6 +136,144 @@ async fn a_player_removed_meanwhile_is_refused_as_not_signed_in(database: PgPool
 
     assert!(
         matches!(refused, Err(SetDisplayNameError::NotSignedIn(_))),
+        "{refused:?}"
+    );
+}
+
+/// One column of a foreign key to `players`, as the catalog lists it: tables added later, such as picks,
+/// join the list without a change here.
+#[derive(Debug, sqlx::FromRow)]
+struct ReferenceToPlayers {
+    /// The referencing table and column, quoted as identifiers by `format('%I')`.
+    table: String,
+    column: String,
+    /// The column of `players` it references.
+    referenced: String,
+    /// What deleting the player does to the referencing row: `c` deletes it, `n` nulls the column;
+    /// any other action refuses to delete a player who has such rows.
+    on_delete: String,
+}
+
+async fn references_to_players(database: &PgPool) -> Vec<ReferenceToPlayers> {
+    sqlx::query_as(
+        "SELECT format('%I', referencing.relname) AS table,
+                format('%I', referencing_column.attname) AS column,
+                referenced_column.attname::text AS referenced,
+                foreign_key.confdeltype::text AS on_delete
+         FROM pg_constraint foreign_key
+         CROSS JOIN LATERAL unnest(foreign_key.conkey, foreign_key.confkey) AS pair (referencing, referenced)
+         JOIN pg_class referencing ON referencing.oid = foreign_key.conrelid
+         JOIN pg_attribute referencing_column
+           ON referencing_column.attrelid = foreign_key.conrelid AND referencing_column.attnum = pair.referencing
+         JOIN pg_attribute referenced_column
+           ON referenced_column.attrelid = foreign_key.confrelid AND referenced_column.attnum = pair.referenced
+         WHERE foreign_key.contype = 'f' AND foreign_key.confrelid = 'players'::regclass
+         ORDER BY 1, 2",
+    )
+    .fetch_all(database)
+    .await
+    .unwrap()
+}
+
+/// The rows that reference `player`, counted per referencing column, and the player's own row.
+async fn rows_referencing(player: i64, database: &PgPool) -> Vec<(String, i64)> {
+    let mut counts = Vec::new();
+    for ReferenceToPlayers { table, column, .. } in references_to_players(database).await {
+        // The names come from the catalog, quoted as identifiers by `format('%I')`.
+        let count: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT count(*) FROM {table} WHERE {column} = $1"
+        )))
+        .bind(player)
+        .fetch_one(database)
+        .await
+        .unwrap();
+        counts.push((format!("{table}.{column}"), count));
+    }
+    let own: i64 = sqlx::query_scalar("SELECT count(*) FROM players WHERE id = $1")
+        .bind(player)
+        .fetch_one(database)
+        .await
+        .unwrap();
+    counts.push(("players.id".into(), own));
+    counts
+}
+
+#[sqlx::test]
+async fn rule_1_6_6_after_deletion_no_row_references_the_player(database: PgPool) {
+    let storage = PostgresStorage::new(database.clone());
+    let pat = first_sign_in("pat", "Pat", &storage).await;
+    let sam = first_sign_in("sam", "Sam", &storage).await;
+    let pat_acting = actor_of(&pat, &storage).await;
+    let pat_id = pat_acting.require_player().unwrap().id.value();
+    let sam_id = actor_of(&sam, &storage).await.require_player().unwrap().id.value();
+    set_display_name(&pat_acting, "Pat", &storage).await.unwrap();
+    let before = rows_referencing(pat_id, &database).await;
+    let sams_before = rows_referencing(sam_id, &database).await;
+
+    delete_account(&pat_acting, &storage).await.unwrap();
+
+    assert!(
+        before.contains(&("sessions.player_id".into(), 1)),
+        "the catalog lists the sessions, and Pat had one: {before:?}"
+    );
+    let after = rows_referencing(pat_id, &database).await;
+    assert!(after.iter().all(|(_, count)| *count == 0), "{after:?}");
+    assert_eq!(
+        rows_referencing(sam_id, &database).await,
+        sams_before,
+        "another player is left alone"
+    );
+    // Every reference to a player, today's and any later table's, goes with the player whether or not
+    // this test gave Pat a row under it: it references the player's ID, and deleting the player deletes or nulls it.
+    for reference in references_to_players(&database).await {
+        assert_eq!(reference.referenced, "id", "{reference:?}");
+        assert!(["c", "n"].contains(&reference.on_delete.as_str()), "{reference:?}");
+    }
+}
+
+/// Deletion's part of spec rule 3.2.5; plan item P3.8 closes the rule with removal's.
+#[sqlx::test]
+async fn rule_3_2_5_deleting_the_account_ends_all_of_the_players_sessions(database: PgPool) {
+    let storage = PostgresStorage::new(database);
+    let phone = first_sign_in("pat", "Pat", &storage).await;
+    let laptop = first_sign_in("pat", "Pat", &storage).await;
+
+    delete_account(&actor_of(&phone, &storage).await, &storage)
+        .await
+        .unwrap();
+
+    assert_eq!(actor_of(&phone, &storage).await, Actor::Anonymous);
+    assert_eq!(actor_of(&laptop, &storage).await, Actor::Anonymous);
+}
+
+/// Deletion does not block the Google account, as removal does (spec rule 1.6.7): signing in again starts over.
+#[sqlx::test]
+async fn a_deleted_player_who_signs_in_again_starts_at_the_name_step(database: PgPool) {
+    let storage = PostgresStorage::new(database);
+    let pat = first_sign_in("pat", "Pat", &storage).await;
+    set_display_name(&actor_of(&pat, &storage).await, "Pat", &storage)
+        .await
+        .unwrap();
+    delete_account(&actor_of(&pat, &storage).await, &storage).await.unwrap();
+
+    let again = first_sign_in("pat", "Pat", &storage).await;
+
+    assert_eq!(
+        name_of(&again, &storage).await,
+        PlayerName::NotChosen {
+            suggested: Some("Pat".into())
+        }
+    );
+}
+
+#[sqlx::test]
+async fn an_anonymous_actor_cannot_delete_an_account(database: PgPool) {
+    let storage = PostgresStorage::new(database);
+
+    let refused = delete_account(&Actor::Anonymous, &storage).await;
+
+    assert!(
+        matches!(refused, Err(DeleteAccountError::NotSignedIn(_))),
         "{refused:?}"
     );
 }
