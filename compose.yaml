@@ -24,13 +24,16 @@ services:
 
   # Grafana with Tempo, Loki and Prometheus behind one OTLP endpoint: the local twin of Grafana Cloud.
   # It keeps nothing across restarts.
+  # The end-to-end scan relies on this image's Tempo settings: recent traces searchable within seconds
+  # (`query_backend_after`, `max_block_duration`, `blocklist_poll`). A new version needs a green `just e2e`.
   grafana:
-    image: grafana/otel-lgtm:latest
+    image: grafana/otel-lgtm:0.42.0@sha256:4985d774edb38c05314eb517b929af7464340d8e025e4aff789d395ca74281f1
     ports:
       - "127.0.0.1:3000:3000" # Grafana
       - "127.0.0.1:4318:4318" # OTLP over HTTP
     healthcheck:
-      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:3000/api/health"]
+      # The image writes this file once Grafana, the collector, Tempo, Loki and Prometheus all answer.
+      test: ["CMD", "test", "-f", "/tmp/ready"]
       interval: 2s
       timeout: 2s
       retries: 60
@@ -45,8 +48,17 @@ services:
       DATABASE_URL: postgres://gold_ballot@postgres:5432/gold_ballot_e2e
       PGPASSWORD: gold_ballot
       CANONICAL_ORIGIN: https://edge
+      # Telemetry goes to the local Grafana, each span as it ends, tagged with the run for the scan that reads it back.
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://grafana:4318
+      TELEMETRY_FLUSH_EACH_REQUEST: "true"
+      # A request the browser abandons skips that flush; its telemetry then waits for the batch, here 100 ms.
+      OTEL_BSP_SCHEDULE_DELAY: "100"
+      OTEL_BLRP_SCHEDULE_DELAY: "100"
+      OTEL_RESOURCE_ATTRIBUTES: e2e.run=${E2E_RUN:-}
     depends_on:
       postgres:
+        condition: service_healthy
+      grafana:
         condition: service_healthy
 
   # HTTPS in front of the app, with a certificate of Caddy's own authority that the browsers are told to accept.
@@ -68,6 +80,8 @@ services:
       - ./frontend:/frontend
     environment:
       E2E_ORIGIN: https://edge
+      GRAFANA_URL: http://grafana:3000
+      E2E_RUN: ${E2E_RUN:-}
       HOME: /tmp
       CI: ${CI:-}
     # As the Playwright documentation advises for Chromium in a container.

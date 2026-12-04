@@ -1,7 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * The end-to-end suite: every test in `e2e` runs in three browsers at three widths (spec rules 6.2.1 and 6.2.2).
+ * The end-to-end suite: every test in `e2e` runs in three browsers at three widths (spec rules 6.2.1 and 6.2.2),
+ * and then `telemetry.spec.ts` reads the run's spans back from the local Grafana (spec rules 2.7.2, 2.7.6 and 6.5.6).
  * `just e2e` runs it in the Playwright container against the test image, behind the HTTPS edge of compose.yaml.
  */
 const origin = process.env.E2E_ORIGIN;
@@ -15,6 +16,13 @@ const browsers = {
 	webkit: devices['Desktop Safari']
 };
 const widths = [360, 768, 1280];
+const browserProjects = Object.entries(browsers).flatMap(([browser, device]) =>
+	widths.map((width) => ({
+		name: `${browser}-${width}`,
+		use: { ...device, viewport: { width, height: 800 } },
+		testIgnore: 'telemetry.spec.ts'
+	}))
+);
 
 export default defineConfig({
 	testDir: 'e2e',
@@ -28,10 +36,12 @@ export default defineConfig({
 		ignoreHTTPSErrors: true,
 		trace: 'retain-on-failure'
 	},
-	projects: Object.entries(browsers).flatMap(([browser, device]) =>
-		widths.map((width) => ({
-			name: `${browser}-${width}`,
-			use: { ...device, viewport: { width, height: 800 } }
-		}))
-	)
+	projects: [
+		...browserProjects,
+		{
+			name: 'telemetry',
+			testMatch: 'telemetry.spec.ts',
+			dependencies: browserProjects.map((project) => project.name)
+		}
+	]
 });

@@ -38,9 +38,13 @@ default:
 up:
     docker compose up --detach --wait
 
-# Start only local Postgres, which is all the tests need.
+# Start only local Postgres, which is all `just check` needs.
 postgres:
     docker compose up --detach --wait postgres
+
+# Start only the local Grafana, which receives the end-to-end run's telemetry.
+grafana:
+    docker compose up --detach --wait grafana
 
 # Stop the local services and discard their data.
 down:
@@ -131,9 +135,9 @@ smoke-image: image postgres
 image-test:
     docker build --build-arg CARGO_FEATURES=fake-identity --tag {{ test_image }} .
 
-# Run the end-to-end suite against the test image in three browsers. Arguments go to `playwright test`.
+# Run the end-to-end suite against the test image in three browsers, then check its telemetry. Arguments go to `playwright test`.
 [positional-arguments]
-e2e *args: image-test postgres
+e2e *args: image-test postgres grafana
     cd frontend && pnpm install --frozen-lockfile
     scripts/e2e.sh "$@"
 

@@ -64,11 +64,13 @@ The checks that build an image take minutes, so they have recipes of their own:
 
 ```sh
 just smoke-image   # the release image: what it serves, and that it has no fake sign-in
-just e2e           # the end-to-end journeys in Chromium, Firefox and WebKit, on the test image
+just e2e           # the end-to-end journeys in Chromium, Firefox and WebKit, on the test image, then its telemetry
 just ci            # check, smoke-image and e2e: everything CI runs
 ```
 
 `just e2e` runs Playwright in its own container, against the test image behind an HTTPS edge, so it installs no browser.
+The app exports its telemetry to the local Grafana; once the browsers are done, the `telemetry` project reads one trace back
+and scans every span of the run for personal data and secrets.
 Arguments go to `playwright test`: `just e2e --project=webkit-360 e2e/journeys.spec.ts`.
 
 After changing an API handler, regenerate the contract and commit the result:
