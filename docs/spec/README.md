@@ -142,6 +142,12 @@ Tommy accepted one more on 2026-12-04, after the review of plan item P3.11:
 - **4.5.1** is done when a signed-out visit to any page but sign-in and the privacy note ends on sign-in.
   It had said any page, but rule 4.8.1.3 links the signed-out reader to the privacy note, and Google's consent screen links to it too.
 
+Tommy accepted one more the same day, after the review of plan item P3.10:
+
+- **3.4.3** is done when the workflow deploys the digest the release job's push produced, and never a tag.
+  It had said the workflow uses no mutable tag, but a push needs a tag. Immutable tags would keep it from moving,
+  but Artifact Registry then deletes no tagged image, so the cleanup policy that keeps the image repository in the free tier would stop.
+
 ## Open, outside the spec
 
 - **Domain:** Tommy buys it by 7 January 2027 (rule 2.6.4). Name and registrar are undecided.

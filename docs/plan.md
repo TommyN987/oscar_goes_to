@@ -38,7 +38,7 @@ It adds no requirement: a rule's text and done-condition live in `docs/spec/`.
 ## Decisions taken with the plan
 
 All were proposed by Claude and accepted by Tommy on 2026-11-20, except D5, D10 and D12, which are Tommy's rulings; D14 was accepted the same day, after P2's first commit, D16 to D18 before P3.1, and D19 to D21 before P3.2.
-D22 is Tommy's ruling of 2026-11-21, after the review of P3.2. D23 to D25 were accepted on 2026-12-02, before P3.3, and D26, D27 and the amendment of D20 the same day, before P3.4. D28 was accepted on 2026-12-03, before P3.5.1.
+D22 is Tommy's ruling of 2026-11-21, after the review of P3.2. D23 to D25 were accepted on 2026-12-02, before P3.3, and D26, D27 and the amendment of D20 the same day, before P3.4. D28 was accepted on 2026-12-03, before P3.5.1. D22 was extended to rule 3.1.8 on 2026-12-04, after the review of P3.10.
 
 | # | Decision | Recorded in |
 |---|---|---|
@@ -63,7 +63,7 @@ D22 is Tommy's ruling of 2026-11-21, after the review of P3.2. D23 to D25 were a
 | D19 | Production configuration is Cloud Run's `K_SERVICE` being set; a fake-identity build refuses to start under it | Spec rule 3.4.2, amended |
 | D20 | There is no `IdentityProvider` port. The callback calls the Google adapter and hands its claims to the sign-in use case, as the fake route hands chosen ones; no use case calls Google, and the tests run a real issuer in the process, not a fake. Amended at P3.4, which had been meant to bring the port | This plan, P3.2 and P3.4 |
 | D21 | `ADMIN_EMAILS` is optional and unset means no admins; its production secret arrives with P3.10's bootstrap run, before which nobody can hold a session in production | This plan, P3.2 and P3.10 |
-| D22 | A rule is closed only when a test proves its done-condition; a partial proof leaves it open at the item that completes it. For rules 1.6.3 and 3.3.4 at P3.10, Tommy's observation on the deployed app counts as the proof | This plan, "How to read an item"; `.claude/rules/backend.md` |
+| D22 | A rule is closed only when a test proves its done-condition; a partial proof leaves it open at the item that completes it. For rules 1.6.3, 3.3.4 and 3.1.8 at P3.10, and for P3.10's sign-in that survives a redeploy, Tommy's observation on the deployed app counts as the proof | This plan, "How to read an item"; `.claude/rules/backend.md` |
 | D23 | Every mutation takes a JSON body, `{}` when it has no input, and its refusals come in a fixed order: declared length (413), origin (403), content type (415), session (401), body (400 or 413). A session check before the body is an extractor, `SignedInActor`; the use case still decides | This plan, P3.3; `.claude/rules/backend.md` |
 | D24 | `CANONICAL_ORIGIN` is a required variable. Production's is the service's primary URL until the domain (P7.1); Cloud Run's second URL can read but not mutate | `justfile`, `docs/deploy.md` |
 | D25 | A storage failure answers 500 even when the pool timed out; of the storage failures, only readiness answers 503, because it asks whether this instance should get traffic (finding 6.6 of the P3.2 review) | `http/error.rs` |
@@ -129,7 +129,7 @@ Needs P2.5 and P1.2.
 | P3.7 | MUST | Settings and deletion. Operation: delete my account | 1.6.6, 4.5.7, 4.8.9.1–4.8.9.4 | P3.5.2 | After deletion no row references the player, and the old cookie is refused |
 | P3.8 | MUST | Admin players. Operations: list players, remove a player | 1.6.7, 3.5.3, 4.8.8.1–4.8.8.3, 3.1.5, 4.8.10.3, 3.2.5, 3.3.3 | P3.3, P3.7; [review of P3.2](reviews/p3.2-sessions.md): 6.4 | A removed player's next sign-in ends on the refusal page and their old cookie is refused, the admin's own row has no Remove action, and the walk with a player's session gets 403 from every admin operation |
 | P3.9 | SHOULD | Session purge, rate limits, blocked list, Google button branding. Operation: list blocked accounts | 3.2.7, 6.5.3, 4.8.8.4, 4.8.1.5 | P3.8; [review of P3.2](reviews/p3.2-sessions.md): 6.5 | Each rule's own done-condition |
-| P3.10 | MUST | Google sign-in on the deployed app | 3.1.8, 3.4.3, 1.6.3, 3.3.4 | Tommy: OAuth client, consent screen, a bootstrap run that also stores `ADMIN_EMAILS` (D21); [review of P3.4](reviews/p3.4-google-adapter.md): 2.9; [review of P3.5.1](reviews/p3.5.1-sign-in-page.md): 1.3, 2.9; [review of P3.6.2](reviews/p3.6.2-end-to-end-telemetry.md): Q1 | An account on no test list signs in and stays signed in after a redeploy; Tommy observes that an address in `ADMIN_EMAILS` is an admin on the deployed app, and that a redeploy without it is not (D22); the workflow passes a digest |
+| P3.10 | MUST | Google sign-in on the deployed app | 3.1.8, 3.4.3, 1.6.3, 3.3.4 | Tommy: OAuth client, consent screen, a bootstrap run that also stores `ADMIN_EMAILS` (D21); [review of P3.4](reviews/p3.4-google-adapter.md): 2.9; [review of P3.5.1](reviews/p3.5.1-sign-in-page.md): 1.3, 2.9; [review of P3.6.2](reviews/p3.6.2-end-to-end-telemetry.md): 1.1, 2.2, Q1 | An account on no test list signs in and stays signed in after a redeploy; Tommy observes that an address in `ADMIN_EMAILS` is an admin on the deployed app, and that a redeploy without it is not (D22); the workflow deploys the release job's digest, never a tag |
 | P3.11 | MUST | Privacy note | 4.8.11.1 | none; P3.5.1 links to it: `/privacy` sits outside the `(player)` route group, so a signed-out visitor can read it, and the sign-in page's link then takes `resolve()` | Its three claims match rules 3.5.1, 1.2.6 and 4.8.9.4 |
 
 - Rule 3.3.1 moved from P3.2 to P8.1 before P3.2 was built, with Tommy's approval: its done-condition names the record-result use case.
@@ -169,6 +169,9 @@ Needs P2.5 and P1.2.
   so a new key that does neither fails it even where the test gives the player no row under it.
 - Settings' Save says "Saved." in a polite status once the name is the player's, so the save is announced; Tommy chose this on 2026-12-04.
 - P3.11 comes before P3.10, with Tommy's approval on 2026-12-04: the consent screen that P3.10 publishes links to `/privacy`.
+- **3.1.8** closes at P3.10 on its done-condition, an account on no test list signing in, with Tommy's approval on 2026-12-04.
+  The name "The Gold Ballot" is set in the consent screen's branding, but Google shows users the domain until brand verification,
+  which needs a domain Tommy owns. With P7.1's domain, verifying the brand is Tommy's choice; no rule asks for it.
 - **3.5.4** left P3.11 for P5.1 under D22, with Tommy's approval on 2026-12-04: its done-condition is the footer's link on every page, and P5.1 builds the footer.
   Sign-in and the privacy note sit outside `(player)`, so the footer comes from the root layout. P3.11 builds the page, and its claims close 4.8.11.1.
 - Rule 4.5.1's done-condition leaves out sign-in and the privacy note, an amendment Tommy accepted on 2026-12-04 (`spec/README.md`).
@@ -185,7 +188,8 @@ Needs P2.5 and P1.2.
   P3.1's column test keeps every season out of the identity tables.
 - The first checked query is in P3.1's schema test, so that stale sqlx metadata can fail; P3.2 brings the first one in the binary,
   and with it `.sqlx` enters the image build.
-- On 2026-11-20 the deploy workflow passes the tag `:${{ github.sha }}`, not a digest (`.github/workflows/deploy.yml`), so rule 3.4.3 is open.
+- Since P3.10, the release job hands the deploy job the digest its push produced, and `just deploy` refuses anything else; `just check-deploy` tests both.
+  Rule 3.4.3's done-condition was amended to match on 2026-12-04 (review of P3.10, Q1), so it closes with P3.10's first pull request.
 
 ### P4 Season data
 
@@ -229,7 +233,7 @@ Due 14 January 2027.
 
 | # | Level | Item | Rules | Needs | Done when |
 |---|---|---|---|---|---|
-| P7.1 | MUST | Domain, canonical host, OAuth redirect registered again | 2.6.1–2.6.4 | Tommy buys the domain by 7 January | `https://<domain>/api/health` returns 200, and the other host redirects |
+| P7.1 | MUST | Domain, canonical host, OAuth redirect registered again | 2.6.1–2.6.4 | Tommy buys the domain by 7 January; Tommy moves the consent screen's home page, privacy link and authorized domain to it (`docs/deploy.md`, Google sign-in) | `https://<domain>/api/health` returns 200, and the other host redirects |
 | P7.2 | SHOULD | CI duration and the cold-start decision | 2.3.9, 6.4.6 | P3.6.1, P3.6.2 | The median of ten runs and the comparison with 5 s are recorded |
 | P7.3 | MUST | M1 gate | done-conditions of packages 3, 4.1, 4.2 and 4.5, 4.7.3 | P3–P6, P7.1, T3 | The player journey passes at phone size in the test image, and a new Google user signs in at the domain; screenshots of each M1 page at 390, 768 and 1440 match the structure of its frames (4.7.3) |
 
