@@ -41,7 +41,9 @@ services:
     profiles: [e2e]
     image: gold-ballot-test
     environment:
-      DATABASE_URL: postgres://gold_ballot:gold_ballot@postgres:5432/gold_ballot_e2e
+      # The password stays out of the connection string: sqlx takes it from PGPASSWORD when the URL has none.
+      DATABASE_URL: postgres://gold_ballot@postgres:5432/gold_ballot_e2e
+      PGPASSWORD: gold_ballot
       CANONICAL_ORIGIN: https://edge
     depends_on:
       postgres:

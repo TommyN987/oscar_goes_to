@@ -14,6 +14,7 @@ test('the policy watch hears an inline script the policy blocks', async ({
 	});
 
 	await expect.poll(() => policyViolations.length).toBeGreaterThan(0);
+	expect(policyViolations).toEqual([expect.stringMatching(/^script-src/)]);
 	// Heard as it should be, so the watch's own check after the test finds nothing left.
 	policyViolations.length = 0;
 });
