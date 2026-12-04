@@ -87,7 +87,7 @@ Section 4.8, the screen specifications, is in [4.8-screens.md](4.8-screens.md).
 
 | # | Level | Requirement | Done when | Source |
 |---|---|---|---|---|
-| 4.5.1 | MUST | The signed-out page is the two-panel layout with one "Continue with Google" button | A signed-out visit to any page ends there | G, U |
+| 4.5.1 | MUST | The signed-out page is the two-panel layout with one "Continue with Google" button | A signed-out visit to any page but sign-in and the privacy note ends there | G, U |
 | 4.5.2 | MUST | First sign-in shows the "Your name" step in that same layout | Covered by 3.1.3 | G, C |
 | 4.5.3 | MUST | Navigation follows the phase: while Open, "Make your picks" and "Your ballot"; from lock, "Your ballot", "Leaderboard" and "Statistics" | A locked season shows no "Make your picks" link | G, U |
 | 4.5.4 | MUST | The player's name opens Settings, Sign out, and Admin for admins | A player sees no Admin entry | G, C |
