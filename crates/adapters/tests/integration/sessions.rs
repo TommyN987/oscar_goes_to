@@ -201,11 +201,10 @@ async fn a_later_sign_in_keeps_the_player_and_the_display_name_and_refreshes_the
     );
 }
 
-/// The part of spec rules 1.6.3 and 3.3.4 that needs no deploy: each call stands for a request,
-/// and its admin status follows the configuration it is given. Plan item P3.10 closes both rules
-/// on the deployed app; this test takes the name `rule_1_6_3_…` then, and the ledger line leaves.
+/// Spec rules 1.6.3 and 3.3.4: each call stands for a request, and its admin status follows the configuration it is given.
+/// That the configuration changes only with a deploy was observed on the deployed app at P3.10 (D22; review of P3.10, group 3).
 #[sqlx::test]
-async fn admin_rights_follow_the_configured_emails(database: PgPool) {
+async fn rule_1_6_3_admin_rights_follow_the_configured_emails(database: PgPool) {
     let storage = PostgresStorage::new(database);
     let clock = FakeClock::on_day(0);
     let token = sign_in_on_a_new_device(&pat(), &storage, &clock).await;

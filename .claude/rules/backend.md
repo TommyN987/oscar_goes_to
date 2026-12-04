@@ -80,6 +80,7 @@ paths:
 ## Tests
 
 - A rule is closed only when a test proves its done-condition, read literally (plan decision D22).
+  Only the rules D22 names may close on Tommy's observation on the deployed app instead.
   A proof that will come later leaves the rule open, owned by the plan item that brings it.
 - A test that pins a spec rule carries its number in its name: `rule_2_4_5_readiness_fails_without_the_database`.
 - Package 1 is stricter, because `scripts/check-rule-ledger.sh` counts its rules as tested by name:
