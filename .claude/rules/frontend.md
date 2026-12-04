@@ -50,4 +50,6 @@ paths:
 - Pages are tested by Playwright against the real container. There are no API mocks.
   A new page joins the registry in `frontend/e2e/pages.ts` in its own slice, which runs the shared checks on it; `just e2e` runs the suite.
 - Every page defines its loading, empty and error states, each with a component test (spec rule 6.4.5).
+- A `<section>` or `<aside>` takes no `aria-labelledby`: under the accessibility scan, Firefox's content process crashed
+  on such a page about one time in nine (review of P3.11). The shared page check refuses one; a `<dialog>` keeps its name.
 - Right, wrong and pending are never shown by colour alone (spec rule 6.3.3).

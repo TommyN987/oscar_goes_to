@@ -24,6 +24,12 @@ for (const registered of PAGES) {
 				() => document.documentElement.scrollWidth > document.documentElement.clientWidth
 			);
 			expect(scrolls, 'the page scrolls sideways').toBe(false);
+			// Firefox's content process crashed in about one scan in nine of a page that named a section or an aside
+			// through `aria-labelledby`, and in none without it (review of P3.11); the scan would then fail at random.
+			const labelledLandmarks = await page
+				.locator('section[aria-labelledby], aside[aria-labelledby]')
+				.count();
+			expect(labelledLandmarks, 'a section or aside named through aria-labelledby').toBe(0);
 			const { violations } = await new AxeBuilder({ page }).analyze();
 			const reported = violations
 				.filter(

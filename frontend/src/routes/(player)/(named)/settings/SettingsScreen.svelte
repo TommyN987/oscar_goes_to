@@ -45,9 +45,9 @@
 	let typedName = $derived(storedName);
 
 	let confirmation: HTMLDialogElement;
-	const panelHeadingId = $props.id();
-	const confirmationHeadingId = `${panelHeadingId}-confirmation`;
-	const confirmationBodyId = `${panelHeadingId}-confirmation-body`;
+	const id = $props.id();
+	const confirmationHeadingId = `${id}-confirmation`;
+	const confirmationBodyId = `${id}-confirmation-body`;
 </script>
 
 <main class="mx-auto flex w-full max-w-5xl flex-col gap-10 px-6 py-12">
@@ -104,9 +104,10 @@
 			</section>
 		</div>
 
-		<aside class="flex flex-col gap-5 bg-base-300 px-6 py-8" aria-labelledby={panelHeadingId}>
+		<!-- Not named through `aria-labelledby`, which crashed Firefox under the accessibility scan. -->
+		<aside class="flex flex-col gap-5 bg-base-300 px-6 py-8">
 			<p class="text-xs font-medium tracking-[0.1em] text-accent uppercase">Leaving the game</p>
-			<h2 id={panelHeadingId} class="font-display text-2xl">Delete your account</h2>
+			<h2 class="font-display text-2xl">Delete your account</h2>
 			<p class="text-lg text-muted">
 				Your account, your predictions and your favorites are removed. This cannot be undone.
 			</p>
