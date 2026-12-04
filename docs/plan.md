@@ -124,13 +124,13 @@ Needs P2.5 and P1.2.
 | P3.4 | MUST | Google adapter. Operations: start sign-in, sign-in callback | 3.1.1, 3.1.2, 3.1.4, 3.1.7, 2.3.6 | P3.2; Google's discovery document (D26); [review of P3.2](reviews/p3.2-sessions.md): 2.4, 6.3, 6.4 | Five token tests, a wrong `state` and three failure paths are refused against an in-process issuer; the release image redirects to Google |
 | P3.5.1 | MUST | Sign-in page, failure messages, self-hosted fonts | 3.1.6, 4.8.1.2–4.8.1.4, 4.8.10.2, 4.7.2 | P3.4; [review of P3.2](reviews/p3.2-sessions.md): 6.7, 7.1; [review of P3.4](reviews/p3.4-google-adapter.md): 2.7 | The form panel's contents, each sign-in message, the pressed button and the self-hosted fonts pass their component tests; a refused callback keeps the page to return to |
 | P3.5.2 | MUST | Name step. Operation: set display name | 3.1.3, 1.6.2, 4.5.2, 4.8.2.3 | P3.5.1; [review of P3.2](reviews/p3.2-sessions.md): 7.1 | A duplicate differing only in case is refused with "That name is taken. Try another.", the field keeps the typed value, and a nameless player is sent to the name step |
-| P3.6.1 | MUST | End-to-end harness, page registry and journeys | 6.2.1, 6.2.2, 4.7.5, 4.5.1, 6.4.4, 4.8.10.4, 4.8.2.5, 4.8.2.1, 6.5.1 | P3.5.1, P3.5.2; [review of P3.2](reviews/p3.2-sessions.md): 6.9; [review of P3.5.2](reviews/p3.5.2-name-step.md): 1.3 | In CI the journeys pass in Chromium, Firefox and WebKit at 360, 768 and 1280: sign-in returns to the page first visited; a first sign-in reads the name step, and a taken name shows beside the field; "Not you? Sign out" ends on sign-in; a session ended elsewhere shows "You've been signed out. Sign in to pick up where you left off." and ends where it began. Every registered page sends a signed-out visit to sign-in and has no serious or critical scan issue, no contrast failure, no horizontal scroll and no policy violation |
+| P3.6.1 | MUST | End-to-end harness, page registry and journeys | 6.2.1, 6.2.2, 4.7.5, 4.5.1, 6.4.4, 4.8.10.4, 4.8.2.5, 4.8.2.1, 6.5.1 | P3.5.1, P3.5.2; [review of P3.2](reviews/p3.2-sessions.md): 6.9; [review of P3.5.2](reviews/p3.5.2-name-step.md): 1.3 | In CI the journeys pass in Chromium, Firefox and WebKit at 360, 768 and 1280: sign-in returns to the page first visited; a first sign-in reads the name step, and a taken name shows beside the field; "Not you? Sign out" ends on sign-in; a session ended elsewhere shows "You've been signed out. Sign in to pick up where you left off." and ends where it began. Every registered page but sign-in and the privacy note sends a signed-out visit to sign-in, every page has no serious or critical scan issue, no contrast failure, no horizontal scroll and no policy violation |
 | P3.6.2 | MUST | Telemetry of the end-to-end run | 2.7.6, 6.5.6, 2.7.2 | P3.6.1 | The spans the run exports hold no email, cookie name, session token or authorization code; one request's trace, read back from the local Grafana, nests HTTP, use-case and SQL spans |
 | P3.7 | MUST | Settings and deletion. Operation: delete my account | 1.6.6, 4.5.7, 4.8.9.1–4.8.9.4 | P3.5.2 | After deletion no row references the player, and the old cookie is refused |
 | P3.8 | MUST | Admin players. Operations: list players, remove a player | 1.6.7, 3.5.3, 4.8.8.1–4.8.8.3, 3.1.5, 4.8.10.3, 3.2.5, 3.3.3 | P3.3, P3.7; [review of P3.2](reviews/p3.2-sessions.md): 6.4 | A removed player's next sign-in ends on the refusal page and their old cookie is refused, the admin's own row has no Remove action, and the walk with a player's session gets 403 from every admin operation |
 | P3.9 | SHOULD | Session purge, rate limits, blocked list, Google button branding. Operation: list blocked accounts | 3.2.7, 6.5.3, 4.8.8.4, 4.8.1.5 | P3.8; [review of P3.2](reviews/p3.2-sessions.md): 6.5 | Each rule's own done-condition |
 | P3.10 | MUST | Google sign-in on the deployed app | 3.1.8, 3.4.3, 1.6.3, 3.3.4 | Tommy: OAuth client, consent screen, a bootstrap run that also stores `ADMIN_EMAILS` (D21); [review of P3.4](reviews/p3.4-google-adapter.md): 2.9; [review of P3.5.1](reviews/p3.5.1-sign-in-page.md): 1.3, 2.9; [review of P3.6.2](reviews/p3.6.2-end-to-end-telemetry.md): Q1 | An account on no test list signs in and stays signed in after a redeploy; Tommy observes that an address in `ADMIN_EMAILS` is an admin on the deployed app, and that a redeploy without it is not (D22); the workflow passes a digest |
-| P3.11 | MUST | Privacy note | 3.5.4, 4.8.11.1 | none; P3.5.1 links to it: `/privacy` sits outside the `(player)` route group, so a signed-out visitor can read it, and the sign-in page's link then takes `resolve()` | Its three claims match rules 3.5.1, 1.2.6 and 4.8.9.4 |
+| P3.11 | MUST | Privacy note | 4.8.11.1 | none; P3.5.1 links to it: `/privacy` sits outside the `(player)` route group, so a signed-out visitor can read it, and the sign-in page's link then takes `resolve()` | Its three claims match rules 3.5.1, 1.2.6 and 4.8.9.4 |
 
 - Rule 3.3.1 moved from P3.2 to P8.1 before P3.2 was built, with Tommy's approval: its done-condition names the record-result use case.
   P3.2 builds the actor type, and its sign-out refuses an anonymous actor with no HTTP involved.
@@ -165,8 +165,13 @@ Needs P2.5 and P1.2.
   - **4.7.3** went to P7.3: screenshots matching the frames need Tommy's frames (T3) of every M1 page, and a visual comparison no test here makes.
 - **3.5.2** left P3.7 for P8.1 under D22 before it was built, with Tommy's approval on 2026-12-04: "the log entries remain" needs the results log, which P8.1 writes.
   P3.7 builds the confirmation and the erasure. Its test of 1.6.6 counts the deleted player's rows under every foreign key to `players` that the catalog lists,
-  so picks (P4.1) and the results log join it as they arrive, and a key that neither cascades nor nulls makes the deletion fail.
+  so picks (P4.1) and the results log join it as they arrive. It also requires every such key to delete or null the row,
+  so a new key that does neither fails it even where the test gives the player no row under it.
 - Settings' Save says "Saved." in a polite status once the name is the player's, so the save is announced; Tommy chose this on 2026-12-04.
+- P3.11 comes before P3.10, with Tommy's approval on 2026-12-04: the consent screen that P3.10 publishes links to `/privacy`.
+- **3.5.4** left P3.11 for P5.1 under D22, with Tommy's approval on 2026-12-04: its done-condition is the footer's link on every page, and P5.1 builds the footer.
+  Sign-in and the privacy note sit outside `(player)`, so the footer comes from the root layout. P3.11 builds the page, and its claims close 4.8.11.1.
+- Rule 4.5.1's done-condition leaves out sign-in and the privacy note, an amendment Tommy accepted on 2026-12-04 (`spec/README.md`).
 - The harness serves the app over HTTPS through a Caddy edge: WebKit keeps no `Secure` cookie from `http://localhost`, and both cookies are `__Host-` (finding 6.9 of the P3.2 review).
   Playwright runs in its own container, so no browser is installed on a developer's machine.
 - `just check` leaves out the image checks, which take minutes; `just ci` runs `check`, `smoke-image` and `e2e`, every check CI runs (spec rule 2.2.4). Tommy chose this on 2026-12-03.
@@ -196,11 +201,11 @@ Needs P3.1, P2.2 and P2.6.
 
 ### P5 App shell
 
-Needs P3.5.2 and P4.4.
+Needs P3.5.2 and P4.4. P5.1 also needs [the review of P3.11](reviews/p3.11-privacy-note.md): 1.1, 2.3.
 
 | # | Level | Item | Rules | Done when |
 |---|---|---|---|---|
-| P5.1 | MUST | Shell: phase navigation, name menu, footer, not-found, load error | 4.5.3, 4.5.4, 4.5.6, 4.5.8, 4.7.4, 4.8.10.1, 4.8.10.5, 4.8.3.4 | `/nope` renders inside the shell; a player sees no Admin entry; seeding changes the nav label |
+| P5.1 | MUST | Shell: phase navigation, name menu, footer, not-found, load error | 4.5.3, 4.5.4, 4.5.6, 4.5.8, 4.7.4, 4.8.10.1, 4.8.10.5, 4.8.3.4, 3.5.4 | `/nope` renders inside the shell; a player sees no Admin entry; seeding changes the nav label; every registered page's footer links to `/privacy` |
 | P5.2 | MUST | Upcoming notice and instant formatting | 4.2.14, 4.8.3.1, 4.8.3.2, 6.1.2 | Two browser time zones show two local times for one lock |
 | P5.3 | SHOULD | Category names and nominations date on the Upcoming notice | 4.8.3.3, 4.1.11 | 24 names render for the 99th |
 

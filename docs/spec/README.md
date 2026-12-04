@@ -137,6 +137,11 @@ Tommy accepted one more on 2026-12-02, before plan item P3.4 was built:
 - **6.4.1** is done when every 4xx and 5xx response references the error shape; it had said every non-2xx one.
   Both sign-in operations answer 303, which is a redirect, not an error.
 
+Tommy accepted one more on 2026-12-04, after the review of plan item P3.11:
+
+- **4.5.1** is done when a signed-out visit to any page but sign-in and the privacy note ends on sign-in.
+  It had said any page, but rule 4.8.1.3 links the signed-out reader to the privacy note, and Google's consent screen links to it too.
+
 ## Open, outside the spec
 
 - **Domain:** Tommy buys it by 7 January 2027 (rule 2.6.4). Name and registrar are undecided.

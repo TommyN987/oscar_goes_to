@@ -161,3 +161,15 @@ test('rules 4.5.7 and 4.8.9.4: deleting the account asks first, and ends on sign
 	await signIn(page, account);
 	await expect(page.getByRole('heading', { name: nameStep })).toBeVisible();
 });
+
+test('rule 4.8.11.1: the sign-in page’s link opens the privacy note, which a signed-out visitor can read', async ({
+	page
+}) => {
+	await page.goto('/sign-in');
+
+	await page.getByRole('link', { name: 'Read the privacy note' }).click();
+
+	await expect(page).toHaveURL((url) => url.pathname === '/privacy');
+	await expect(page.getByRole('heading', { name: 'What we keep, and who sees it.' })).toBeVisible();
+	await expect(page).toHaveTitle('Privacy note · The Gold Ballot');
+});

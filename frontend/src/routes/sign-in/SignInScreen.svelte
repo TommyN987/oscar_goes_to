@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import Notice, { type NoticeContent } from '#lib/ui/Notice.svelte';
 	import TwoPanel from '#lib/ui/TwoPanel.svelte';
 
@@ -50,9 +51,7 @@
 		<div class="flex flex-col gap-1 text-sm text-muted">
 			<p>We use your Google account only to confirm your email.</p>
 			<p>
-				<!-- `resolve` is typed by the app's routes, and `/privacy` arrives with plan item P3.11, which switches to it. -->
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-				<a class="link" href="/privacy">Read the privacy note</a>
+				<a class="link" href={resolve('/privacy')}>Read the privacy note</a>
 			</p>
 		</div>
 	</div>
