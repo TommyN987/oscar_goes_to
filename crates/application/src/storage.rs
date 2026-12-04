@@ -35,6 +35,10 @@ pub trait PlayerStore: Sync {
         player: PlayerId,
         name: &DisplayName,
     ) -> impl Future<Output = Result<(), StoreDisplayNameError>> + Send;
+
+    /// Deletes `player` and every row that references them: each such row is deleted with the player,
+    /// or loses its reference (spec rule 1.6.6). Deleting a player that does not exist is not an error.
+    fn delete_player(&self, player: PlayerId) -> impl Future<Output = Result<(), StorageError>> + Send;
 }
 
 /// Why a display name was not stored.

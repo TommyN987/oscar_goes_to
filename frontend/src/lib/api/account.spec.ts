@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { setDisplayName } from './account.ts';
+import { deleteAccount, setDisplayName } from './account.ts';
 import { SERVER_FAILED } from './failure.ts';
 import { answering } from './stub-fetch.ts';
 
@@ -67,4 +67,30 @@ it('reports a 401 as signed out, and whether the session had ended', async () =>
 
 	expect(await setDisplayName('Pat', ended.fetch)).toEqual({ kind: 'signed-out', ended: true });
 	expect(await setDisplayName('Pat', none.fetch)).toEqual({ kind: 'signed-out', ended: false });
+});
+
+it('deletes the account with an empty body and reports it deleted', async () => {
+	const server = answering(204);
+
+	expect(await deleteAccount(server.fetch)).toEqual({ kind: 'deleted' });
+	expect(server.sent).toEqual([{ method: 'DELETE', path: '/api/account', body: '{}' }]);
+});
+
+it('reports a deletion refused for want of a session as signed out, and whether the session had ended', async () => {
+	const ended = answering(401, { code: 'session_ended', message: 'You’ve been signed out.' });
+	const none = answering(401, { code: 'not_signed_in', message: 'Sign in to continue.' });
+
+	expect(await deleteAccount(ended.fetch)).toEqual({ kind: 'signed-out', ended: true });
+	expect(await deleteAccount(none.fetch)).toEqual({ kind: 'signed-out', ended: false });
+});
+
+it('reports any other refusal of a deletion as a failure, with the server’s message or the general one', async () => {
+	const failed = answering(500, { code: 'internal', message: 'The server failed.' });
+	const empty = answering(503);
+
+	expect(await deleteAccount(failed.fetch)).toEqual({
+		kind: 'failed',
+		message: 'The server failed.'
+	});
+	expect(await deleteAccount(empty.fetch)).toEqual({ kind: 'failed', message: SERVER_FAILED });
 });

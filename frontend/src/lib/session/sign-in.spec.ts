@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { readSignInQuery, signInPageFor, startSignInUrl } from './sign-in.ts';
+import {
+	SIGN_IN_AFTER_DELETION,
+	readSignInQuery,
+	signInPageFor,
+	startSignInUrl
+} from './sign-in.ts';
 
 /** The part of spec rule 4.5.1 that needs no browser; plan item P3.6.1 closes the rule with a visit. */
 describe('signInPageFor', () => {
@@ -37,6 +42,17 @@ describe('readSignInQuery', () => {
 		expect(ended.notice?.text).toBe(
 			'You’ve been signed out. Sign in to pick up where you left off.'
 		);
+	});
+
+	/** Spec rule 4.8.9.4: deletion ends on sign-in with its message. */
+	it('says the account is deleted on the page a deletion ends on', () => {
+		const query = new URL(SIGN_IN_AFTER_DELETION, 'https://app.example').searchParams;
+
+		expect(new URL(SIGN_IN_AFTER_DELETION, 'https://app.example').pathname).toBe('/sign-in');
+		expect(readSignInQuery(query)).toEqual({
+			notice: { tone: 'success', text: 'Your account is deleted.' },
+			returnTo: null
+		});
 	});
 
 	it('shows no message for a plain visit or a failure it does not know', () => {

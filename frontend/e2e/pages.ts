@@ -11,5 +11,6 @@ export type RegisteredPage = { path: string; visitor: Visitor; heading: string }
 export const PAGES: RegisteredPage[] = [
 	{ path: '/sign-in', visitor: 'signed-out', heading: 'The ballot is yours.' },
 	{ path: '/name', visitor: 'nameless', heading: 'What should we call you?' },
-	{ path: '/', visitor: 'named', heading: 'THE GOLD BALLOT' }
+	{ path: '/', visitor: 'named', heading: 'THE GOLD BALLOT' },
+	{ path: '/settings', visitor: 'named', heading: 'Settings' }
 ];

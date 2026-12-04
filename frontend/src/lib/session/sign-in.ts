@@ -27,6 +27,11 @@ const FAILURES: Record<string, NoticeContent> = {
 	server_error: { tone: 'error', text: SERVER_FAILED }
 };
 
+/** The sign-in page a deletion ends on, which says the account is deleted (spec rule 4.8.9.4). */
+export const SIGN_IN_AFTER_DELETION: SignInPage = `${SIGN_IN_PAGE}?account=deleted`;
+
+const ACCOUNT_DELETED: NoticeContent = { tone: 'success', text: 'Your account is deleted.' };
+
 /** Spec rule 4.8.10.4. */
 const SESSION_ENDED: NoticeContent = {
 	tone: 'info',
@@ -60,7 +65,9 @@ export function readSignInQuery(query: URLSearchParams): SignInPageData {
 			? FAILURES[failure]
 			: query.get('session') === 'ended'
 				? SESSION_ENDED
-				: null;
+				: query.get('account') === 'deleted'
+					? ACCOUNT_DELETED
+					: null;
 	return { notice, returnTo: query.get('return_to') };
 }
 

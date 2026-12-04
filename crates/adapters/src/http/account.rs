@@ -1,4 +1,4 @@
-//! The account operations: set display name (spec rules 1.6.2 and 3.1.3).
+//! The account operations: set display name (spec rules 1.6.2 and 3.1.3) and delete my account (spec rule 1.6.6).
 
 use application::account;
 use axum::extract::State;
@@ -7,8 +7,9 @@ use serde::Deserialize;
 use utoipa::ToSchema;
 
 use super::ApiState;
+use super::cookies::{CLEARED_SESSION_COOKIE, SetCookies, set_cookies};
 use super::error::ApiError;
-use super::json_body::ApiJson;
+use super::json_body::{ApiJson, EmptyObject};
 use super::session::SignedInActor;
 
 /// The name a player asks to be shown as.
@@ -46,4 +47,33 @@ pub async fn set_display_name(
 ) -> Result<StatusCode, ApiError> {
     account::set_display_name(&actor, &input.display_name, &state.storage).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Delete my account
+///
+/// Deletes the signed-in player and everything that references them, their sessions included,
+/// and clears the session cookie (spec rules 1.6.6 and 3.2.5). The Google account is not blocked.
+#[utoipa::path(
+    delete,
+    path = "/account",
+    operation_id = "delete_my_account",
+    tag = "account",
+    request_body = EmptyObject,
+    responses(
+        (status = NO_CONTENT, description = "The account is deleted, and the browser's session cookie cleared."),
+        (status = BAD_REQUEST, description = "The body cannot be read as this operation's input.", body = ApiError),
+        (status = UNAUTHORIZED, description = "The request carries no live session.", body = ApiError),
+        (status = FORBIDDEN, description = "The request did not come from the app.", body = ApiError),
+        (status = PAYLOAD_TOO_LARGE, description = "The body is too large.", body = ApiError),
+        (status = UNSUPPORTED_MEDIA_TYPE, description = "The body is not declared as JSON.", body = ApiError),
+        (status = INTERNAL_SERVER_ERROR, description = "The server failed.", body = ApiError),
+    )
+)]
+pub async fn delete_my_account(
+    State(state): State<ApiState>,
+    SignedInActor(actor): SignedInActor,
+    ApiJson(EmptyObject {}): ApiJson<EmptyObject>,
+) -> Result<(StatusCode, SetCookies<1>), ApiError> {
+    account::delete_account(&actor, &state.storage).await?;
+    Ok((StatusCode::NO_CONTENT, set_cookies([CLEARED_SESSION_COOKIE])))
 }

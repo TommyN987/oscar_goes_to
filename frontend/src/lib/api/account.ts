@@ -37,3 +37,30 @@ export async function setDisplayName(
 	}
 	return { kind: 'failed', message: error?.message ?? SERVER_FAILED };
 }
+
+/**
+ * How a request to delete the account ended:
+ * - `signed-out` means the request had no live session, and `ended` that it presented one the server no longer knows;
+ * - `failed` carries the server's message for any other refusal, or `SERVER_FAILED` when the answer holds none.
+ */
+export type DeletionOutcome =
+	| { kind: 'deleted' }
+	| { kind: 'failed'; message: string }
+	| { kind: 'signed-out'; ended: boolean };
+
+/**
+ * Asks the server to delete the signed-in player's account, which also clears the session cookie (spec rule 1.6.6).
+ * A request that never reaches the server throws.
+ */
+export async function deleteAccount(
+	fetch: typeof globalThis.fetch = globalThis.fetch
+): Promise<DeletionOutcome> {
+	const { error, response } = await client.DELETE('/api/account', { body: {}, fetch });
+	if (response.ok) {
+		return { kind: 'deleted' };
+	}
+	if (response.status === 401) {
+		return { kind: 'signed-out', ended: error?.code === 'session_ended' };
+	}
+	return { kind: 'failed', message: error?.message ?? SERVER_FAILED };
+}
