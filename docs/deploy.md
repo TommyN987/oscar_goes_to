@@ -13,6 +13,11 @@ A merge to `main` runs `.github/workflows/deploy.yml`, in two jobs.
 4. The `deploy` job deploys that digest and sends it all traffic (`just deploy`).
    `just deploy` refuses a reference that is not pinned by its digest alone, so no tag is ever deployed (spec rule 3.4.3).
 
+The runner's Docker pushes an OCI image index, which lists the linux/amd64 image and a build attestation.
+The workflow deploys the index's digest; Cloud Run resolves it to the image and records that image's digest on the revision.
+So `gcloud run revisions describe` shows a digest other than the one in the deploy log, and both name the same image:
+the index's digest covers the digests it lists.
+
 The service's settings live in the `deploy` recipe of the `justfile`:
 region `europe-west1`, at most one instance, scale to zero, request-based billing, 256 MiB, first-generation environment.
 The recipe also mounts five secrets as environment variables, so the service definition holds no secret value:

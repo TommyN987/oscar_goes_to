@@ -38,7 +38,7 @@ It adds no requirement: a rule's text and done-condition live in `docs/spec/`.
 ## Decisions taken with the plan
 
 All were proposed by Claude and accepted by Tommy on 2026-11-20, except D5, D10 and D12, which are Tommy's rulings; D14 was accepted the same day, after P2's first commit, D16 to D18 before P3.1, and D19 to D21 before P3.2.
-D22 is Tommy's ruling of 2026-11-21, after the review of P3.2. D23 to D25 were accepted on 2026-12-02, before P3.3, and D26, D27 and the amendment of D20 the same day, before P3.4. D28 was accepted on 2026-12-03, before P3.5.1. D22 was extended to rule 3.1.8 on 2026-12-04, after the review of P3.10.
+D22 is Tommy's ruling of 2026-11-21, after the review of P3.2. D23 to D25 were accepted on 2026-12-02, before P3.3, and D26, D27 and the amendment of D20 the same day, before P3.4. D28 was accepted on 2026-12-03, before P3.5.1. D22 was extended to rule 3.1.8 and P3.10's sign-in after a redeploy on 2026-12-04, after the review of P3.10.
 
 | # | Decision | Recorded in |
 |---|---|---|
@@ -137,7 +137,7 @@ Needs P2.5 and P1.2.
   Sign-in and authenticate take no actor, because they establish it. The rule is package 3's, yet closes with P8.1 at M2.
 - Four rules left P3.2 after its review, under D22; [the review](reviews/p3.2-sessions.md) has the findings.
   - **1.6.3 and 3.3.4** went to P3.10: their done-conditions name the deploy, and no deploy carries `ADMIN_EMAILS` before it (D21).
-    When Tommy has made the observation, P3.2's two-configuration test takes the name `rule_1_6_3_…` and the ledger line leaves.
+    Tommy made the observation on 2026-12-04, so P3.2's two-configuration test is named `rule_1_6_3_…` and the ledger line is gone.
   - **3.2.5** went to P3.8: P3.2 proves sign-out, P3.7 deletion and P3.8 removal, so P3.8 needs P3.7.
   - **2.7.2** went to P3.6, now P3.6.2: P3.2's test reads a fake collector, and the rule says "in Grafana".
 - Two rules left P3.3 under D22 before it was built:
