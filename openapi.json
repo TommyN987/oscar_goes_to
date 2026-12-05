@@ -524,6 +524,48 @@
         }
       }
     },
+    "/api/season": {
+      "get": {
+        "tags": [
+          "season"
+        ],
+        "summary": "Get the current season",
+        "description": "The season with the highest ceremony number, with its categories, nominees, phase and lock instant; public,\nsince the signed-out page shows its number and date (spec rules 1.1.4, 4.6.2 and 4.8.1.1).",
+        "operationId": "get_current_season",
+        "responses": {
+          "200": {
+            "description": "The current season.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Season"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No season is stored yet (`no_season`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/session": {
       "get": {
         "tags": [
@@ -919,7 +961,8 @@
           "cannot_remove_yourself",
           "player_not_found",
           "too_many_requests",
-          "navigation_required"
+          "navigation_required",
+          "no_season"
         ]
       },
       "Liveness": {
@@ -933,6 +976,97 @@
             "example": "ok"
           }
         }
+      },
+      "Season": {
+        "type": "object",
+        "description": "The current season: its categories and nominees, where it stands, and when picks lock.",
+        "required": [
+          "ceremony",
+          "lock_at",
+          "phase",
+          "categories"
+        ],
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeasonCategory"
+            },
+            "description": "In the season's order."
+          },
+          "ceremony": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The ceremony's number: 99 for the 99th Academy Awards.",
+            "minimum": 0
+          },
+          "lock_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When picks lock, at the ceremony's start, in RFC 3339, UTC."
+          },
+          "phase": {
+            "$ref": "#/components/schemas/SeasonPhase"
+          }
+        }
+      },
+      "SeasonCategory": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "nominees"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nominees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeasonNominee"
+            },
+            "description": "In the season's order; empty while the season is upcoming."
+          }
+        }
+      },
+      "SeasonNominee": {
+        "type": "object",
+        "description": "A nominee as a row shows it, in two lines (spec rule 4.1.12).",
+        "required": [
+          "key",
+          "headline",
+          "detail"
+        ],
+        "properties": {
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The rest, the film first, joined by \" · \"; null when nothing is left."
+          },
+          "headline": {
+            "type": "string",
+            "description": "The nominee's own title, such as a song's; otherwise the film or who is credited, as its category leads."
+          },
+          "key": {
+            "type": "string"
+          }
+        }
+      },
+      "SeasonPhase": {
+        "type": "string",
+        "description": "Where the season stands, derived from the clock and the results (spec rule 1.1.5).",
+        "enum": [
+          "upcoming",
+          "open",
+          "locked",
+          "complete"
+        ]
       },
       "WhoAmI": {
         "type": "object",

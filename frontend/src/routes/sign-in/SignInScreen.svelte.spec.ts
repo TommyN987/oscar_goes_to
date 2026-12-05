@@ -2,14 +2,28 @@ import { page } from 'vitest/browser';
 import { expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { readSignInQuery } from '#lib/session/sign-in.ts';
+import type { Ceremony } from '#lib/ui/ceremony.ts';
 import SignInScreen from './SignInScreen.svelte';
 import '../layout.css';
 
-/** The screen a visit to the sign-in page with `query` shows; `oncontinue` records the presses it reports. */
-function renderFor(query = '', oncontinue = vi.fn()) {
+/**
+ * The screen a visit to the sign-in page with `query` shows, for the season `ceremony`;
+ * `oncontinue` records the presses it reports.
+ */
+function renderFor(query = '', oncontinue = vi.fn(), ceremony: Ceremony | null = null) {
 	const { notice, blocked } = readSignInQuery(new URLSearchParams(query));
-	render(SignInScreen, { notice, blocked, oncontinue });
+	render(SignInScreen, { notice, blocked, ceremony, oncontinue });
 	return oncontinue;
+}
+
+const the99th: Ceremony = { ceremony: 99, lock_at: '2027-03-14T23:00:00Z' };
+
+/** The elements showing `text` that a visitor sees at the current size. */
+function shown(text: string): HTMLElement[] {
+	return page
+		.getByText(text, { exact: true })
+		.elements()
+		.filter((element) => element.checkVisibility()) as HTMLElement[];
 }
 
 const button = () => page.getByRole('button', { name: 'Continue with Google' });
@@ -191,4 +205,41 @@ it('rule 4.8.1.5: "Continue with Google" follows Google’s published button gui
 	]);
 	const loaded = [...document.fonts].filter((face) => face.status === 'loaded');
 	expect(loaded.map((face) => face.family)).toContain('Google Sans');
+});
+
+/** Rule 4.8.1.1 in part: what the panel shows of a season. Seeding the 99th, through the real server, is the journey's. */
+it('rule 4.8.1.1: the dark panel shows the season’s title, its numeral large on a wide screen, and its date', async () => {
+	await page.viewport(1440, 900);
+	renderFor('', vi.fn(), the99th);
+
+	await expect.element(page.getByText('The 99th Academy Awards')).toBeVisible();
+	await expect.element(page.getByText('Guess the Oscars with Tommy')).toBeVisible();
+	await expect.element(page.getByText('Sunday, March 14, 2027 / 7 PM ET')).toBeVisible();
+	const numerals = shown('99');
+	expect(numerals).toHaveLength(1);
+	expect(getComputedStyle(numerals[0]).fontSize).toBe('240px');
+});
+
+it('rule 4.8.1.1: on a phone the numeral stands smaller, beside the caption and the date', async () => {
+	await page.viewport(390, 844);
+	renderFor('', vi.fn(), the99th);
+
+	await expect.element(page.getByText('Sunday, March 14, 2027 / 7 PM ET')).toBeVisible();
+	const numerals = shown('99');
+	expect(numerals).toHaveLength(1);
+	expect(getComputedStyle(numerals[0]).fontSize).toBe('72px');
+	expect(follows(numerals[0], page.getByText('Guess the Oscars with Tommy').element())).toBe(true);
+});
+
+it('without a season the panel shows its caption, and no title, numeral or date', async () => {
+	await page.viewport(1440, 900);
+	renderFor();
+
+	const caption = page.getByText('Guess the Oscars with Tommy');
+	await expect.element(caption).toBeVisible();
+	expect(page.getByText(/Academy Awards| ET$|^\d{2,3}$/).elements()).toHaveLength(0);
+	// The rule stays with the caption at the panel's foot, as before the season came.
+	const rule = document.querySelector('section hr') as HTMLElement;
+	const gap = caption.element().getBoundingClientRect().top - rule.getBoundingClientRect().bottom;
+	expect(gap).toBeLessThan(40);
 });

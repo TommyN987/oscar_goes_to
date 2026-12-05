@@ -16,6 +16,7 @@ async function renderFor(props: Partial<Parameters<typeof render<typeof NameScre
 		fieldError: null,
 		notice: null,
 		saving: false,
+		ceremony: null,
 		onsubmit,
 		onsignout,
 		...props

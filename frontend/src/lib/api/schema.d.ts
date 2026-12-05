@@ -149,6 +149,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/season": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the current season
+         * @description The season with the highest ceremony number, with its categories, nominees, phase and lock instant; public,
+         *     since the signed-out page shows its number and date (spec rules 1.1.4, 4.6.2 and 4.8.1.1).
+         */
+        get: operations["get_current_season"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/session": {
         parameters: {
             query?: never;
@@ -277,11 +298,46 @@ export interface components {
          * @description A stable, machine-readable error code. Clients branch on it, so a code is never renamed.
          * @enum {string}
          */
-        ErrorCode: "not_found" | "payload_too_large" | "database_unavailable" | "not_signed_in" | "session_ended" | "internal" | "origin_refused" | "json_required" | "invalid_body" | "method_not_allowed" | "sign_in_unavailable" | "display_name_taken" | "display_name_invalid" | "admin_only" | "cannot_remove_yourself" | "player_not_found" | "too_many_requests" | "navigation_required";
+        ErrorCode: "not_found" | "payload_too_large" | "database_unavailable" | "not_signed_in" | "session_ended" | "internal" | "origin_refused" | "json_required" | "invalid_body" | "method_not_allowed" | "sign_in_unavailable" | "display_name_taken" | "display_name_invalid" | "admin_only" | "cannot_remove_yourself" | "player_not_found" | "too_many_requests" | "navigation_required" | "no_season";
         Liveness: {
             /** @example ok */
             status: string;
         };
+        /** @description The current season: its categories and nominees, where it stands, and when picks lock. */
+        Season: {
+            /** @description In the season's order. */
+            categories: components["schemas"]["SeasonCategory"][];
+            /**
+             * Format: int32
+             * @description The ceremony's number: 99 for the 99th Academy Awards.
+             */
+            ceremony: number;
+            /**
+             * Format: date-time
+             * @description When picks lock, at the ceremony's start, in RFC 3339, UTC.
+             */
+            lock_at: string;
+            phase: components["schemas"]["SeasonPhase"];
+        };
+        SeasonCategory: {
+            key: string;
+            name: string;
+            /** @description In the season's order; empty while the season is upcoming. */
+            nominees: components["schemas"]["SeasonNominee"][];
+        };
+        /** @description A nominee as a row shows it, in two lines (spec rule 4.1.12). */
+        SeasonNominee: {
+            /** @description The rest, the film first, joined by " · "; null when nothing is left. */
+            detail: string | null;
+            /** @description The nominee's own title, such as a song's; otherwise the film or who is credited, as its category leads. */
+            headline: string;
+            key: string;
+        };
+        /**
+         * @description Where the season stands, derived from the clock and the results (spec rule 1.1.5).
+         * @enum {string}
+         */
+        SeasonPhase: "upcoming" | "open" | "locked" | "complete";
         /** @description The signed-in player, as only that player sees themself. */
         WhoAmI: {
             /** @description Null until the player has chosen one. */
@@ -725,6 +781,44 @@ export interface operations {
             };
             /** @description The database is not reachable. */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_current_season: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current season. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Season"];
+                };
+            };
+            /** @description No season is stored yet (`no_season`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The server failed. */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

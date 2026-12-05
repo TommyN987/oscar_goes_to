@@ -13,6 +13,7 @@ mod account_api;
 mod admin;
 #[cfg(feature = "fake-identity")]
 mod admin_api;
+mod current_season;
 #[cfg(feature = "fake-identity")]
 mod fake_sign_in;
 mod game_schema;

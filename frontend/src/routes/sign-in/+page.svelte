@@ -17,4 +17,9 @@
 	<title>Sign in · The Gold Ballot</title>
 </svelte:head>
 
-<SignInScreen notice={data.notice} blocked={data.blocked} oncontinue={continueWithGoogle} />
+<SignInScreen
+	notice={data.notice}
+	blocked={data.blocked}
+	ceremony={data.season}
+	oncontinue={continueWithGoogle}
+/>

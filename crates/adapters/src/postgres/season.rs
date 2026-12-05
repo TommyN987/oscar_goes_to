@@ -2,10 +2,10 @@
 
 use std::collections::BTreeMap;
 
-use application::storage::{SeasonStore, SeasonWrite, StorageError, StoredSeason};
+use application::storage::{SeasonStore, SeasonWithResults, SeasonWrite, StorageError, StoredSeason};
 use domain::season::{Category, CategoryKey, Film, FilmKey, Lead, Nominee, NomineeKey, Season};
 use domain::seed_diff::{NomineeUse, Usage};
-use sqlx::{Postgres, Transaction};
+use sqlx::{PgConnection, Postgres, Transaction};
 
 use super::{PostgresStorage, instant, storage_error, timestamp};
 
@@ -38,9 +38,37 @@ impl SeasonStore for PostgresStorage {
         }
         Ok(outcome)
     }
+
+    #[tracing::instrument(
+        name = "postgres.season.read_highest",
+        skip_all,
+        fields(otel.kind = "client", db.system.name = "postgresql")
+    )]
+    async fn read_season_with_highest_ceremony(&self) -> Result<Option<SeasonWithResults>, StorageError> {
+        // One snapshot for every read, so an import committing meanwhile is read whole or not at all.
+        let mut transaction = self
+            .database
+            .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            .await
+            .map_err(storage_error)?;
+        let highest = sqlx::query_scalar!("SELECT max(ceremony) FROM seasons")
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+        let Some(ceremony) = highest else {
+            return Ok(None);
+        };
+        let Some(season) = read_season(&mut transaction, ceremony).await? else {
+            return Ok(None);
+        };
+        let latest_winners = read_latest_winners(&mut transaction, ceremony).await?;
+        transaction.commit().await.map_err(storage_error)?;
+        Ok(Some(SeasonWithResults { season, latest_winners }))
+    }
 }
 
-/// Reads the season stored under `ceremony`, and locks its rows until the transaction ends.
+/// Locks the rows of the season stored under `ceremony` until the transaction ends, then reads it with what its
+/// entries are used by.
 ///
 /// The categories and nominees are locked before their uses are counted: a pick or a result being added waits
 /// for the lock, or has committed before it and is counted, so the counts hold until the import commits.
@@ -48,8 +76,36 @@ async fn read_stored(
     transaction: &mut Transaction<'_, Postgres>,
     ceremony: i32,
 ) -> Result<Option<StoredSeason>, StorageError> {
-    let Some(lock_at) = sqlx::query_scalar!("SELECT lock_at FROM seasons WHERE ceremony = $1 FOR UPDATE", ceremony)
+    let stored = sqlx::query_scalar!("SELECT ceremony FROM seasons WHERE ceremony = $1 FOR UPDATE", ceremony)
         .fetch_optional(&mut **transaction)
+        .await
+        .map_err(storage_error)?;
+    if stored.is_none() {
+        return Ok(None);
+    }
+    sqlx::query!("SELECT id FROM categories WHERE ceremony = $1 FOR UPDATE", ceremony)
+        .fetch_all(&mut **transaction)
+        .await
+        .map_err(storage_error)?;
+    sqlx::query!(
+        "SELECT nominees.id FROM nominees JOIN categories ON categories.id = nominees.category_id
+         WHERE categories.ceremony = $1 FOR UPDATE OF nominees",
+        ceremony
+    )
+    .fetch_all(&mut **transaction)
+    .await
+    .map_err(storage_error)?;
+    let Some(season) = read_season(transaction, ceremony).await? else {
+        return Ok(None);
+    };
+    let usage = read_usage(transaction, ceremony).await?;
+    Ok(Some(StoredSeason { season, usage }))
+}
+
+/// Reads the season stored under `ceremony`, `None` when there is none.
+async fn read_season(connection: &mut PgConnection, ceremony: i32) -> Result<Option<Season>, StorageError> {
+    let Some(lock_at) = sqlx::query_scalar!("SELECT lock_at FROM seasons WHERE ceremony = $1", ceremony)
+        .fetch_optional(&mut *connection)
         .await
         .map_err(storage_error)?
     else {
@@ -57,7 +113,7 @@ async fn read_stored(
     };
     // `Season::new` puts the films in key order.
     let films = sqlx::query!("SELECT key, title FROM films WHERE ceremony = $1", ceremony)
-        .fetch_all(&mut **transaction)
+        .fetch_all(&mut *connection)
         .await
         .map_err(storage_error)?
         .into_iter()
@@ -69,34 +125,71 @@ async fn read_stored(
         })
         .collect::<Result<Vec<_>, StorageError>>()?;
     let category_rows = sqlx::query!(
-        "SELECT id, key, name, leads_with FROM categories WHERE ceremony = $1 ORDER BY position FOR UPDATE",
+        "SELECT id, key, name, leads_with FROM categories WHERE ceremony = $1 ORDER BY position",
         ceremony
     )
-    .fetch_all(&mut **transaction)
-    .await
-    .map_err(storage_error)?;
-    sqlx::query!(
-        "SELECT nominees.id FROM nominees JOIN categories ON categories.id = nominees.category_id
-         WHERE categories.ceremony = $1 FOR UPDATE OF nominees",
-        ceremony
-    )
-    .fetch_all(&mut **transaction)
+    .fetch_all(&mut *connection)
     .await
     .map_err(storage_error)?;
     let nominee_rows = sqlx::query!(
-        r#"SELECT nominees.category_id, nominees.key, films.key AS film, nominees.credit, nominees.title,
+        "SELECT nominees.category_id, nominees.key, films.key AS film, nominees.credit, nominees.title
+         FROM nominees
+         JOIN categories ON categories.id = nominees.category_id
+         JOIN films ON films.id = nominees.film_id
+         WHERE categories.ceremony = $1
+         ORDER BY categories.position, nominees.position",
+        ceremony
+    )
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(storage_error)?;
+
+    let mut categories = Vec::with_capacity(category_rows.len());
+    for category in category_rows {
+        let lead = match category.leads_with.as_str() {
+            "film" => Lead::Film,
+            "credit" => Lead::Credited,
+            other => return Err(storage_error(format!("a category leads with `{other}`"))),
+        };
+        let nominees = nominee_rows
+            .iter()
+            .filter(|row| row.category_id == category.id)
+            .map(|row| {
+                Ok(Nominee {
+                    key: NomineeKey::parse(&row.key).map_err(storage_error)?,
+                    film: FilmKey::parse(&row.film).map_err(storage_error)?,
+                    credited: row.credit.clone(),
+                    title: row.title.clone(),
+                })
+            })
+            .collect::<Result<Vec<_>, StorageError>>()?;
+        categories.push(Category {
+            key: CategoryKey::parse(&category.key).map_err(storage_error)?,
+            name: category.name,
+            lead,
+            nominees,
+        });
+    }
+    let ceremony_number = u32::try_from(ceremony).map_err(storage_error)?;
+    Season::new(ceremony_number, instant(lock_at)?, films, categories)
+        .map(Some)
+        .map_err(storage_error)
+}
+
+/// Counts the picks and wins of each nominee of the season stored under `ceremony`, and the result entries of
+/// each of its categories.
+async fn read_usage(connection: &mut PgConnection, ceremony: i32) -> Result<Usage, StorageError> {
+    let nominee_rows = sqlx::query!(
+        r#"SELECT categories.key AS category, nominees.key AS nominee,
                   (SELECT count(*) FROM picks
                    WHERE picks.category_id = nominees.category_id AND picks.nominee_id = nominees.id) AS "picks!",
                   (SELECT count(*) FROM result_entry_winners AS wins
                    WHERE wins.category_id = nominees.category_id AND wins.nominee_id = nominees.id) AS "wins!"
-           FROM nominees
-           JOIN categories ON categories.id = nominees.category_id
-           JOIN films ON films.id = nominees.film_id
-           WHERE categories.ceremony = $1
-           ORDER BY categories.position, nominees.position"#,
+           FROM nominees JOIN categories ON categories.id = nominees.category_id
+           WHERE categories.ceremony = $1"#,
         ceremony
     )
-    .fetch_all(&mut **transaction)
+    .fetch_all(&mut *connection)
     .await
     .map_err(storage_error)?;
     let entry_rows = sqlx::query!(
@@ -106,52 +199,67 @@ async fn read_stored(
            GROUP BY categories.key"#,
         ceremony
     )
-    .fetch_all(&mut **transaction)
+    .fetch_all(&mut *connection)
     .await
     .map_err(storage_error)?;
 
-    let mut usage = Usage::default();
-    let mut categories = Vec::with_capacity(category_rows.len());
-    for category in category_rows {
-        let key = CategoryKey::parse(&category.key).map_err(storage_error)?;
-        let lead = match category.leads_with.as_str() {
-            "film" => Lead::Film,
-            "credit" => Lead::Credited,
-            other => return Err(storage_error(format!("a category leads with `{other}`"))),
-        };
-        let mut nominees = Vec::new();
-        for row in nominee_rows.iter().filter(|row| row.category_id == category.id) {
-            let nominee = NomineeKey::parse(&row.key).map_err(storage_error)?;
+    let nominees = nominee_rows
+        .into_iter()
+        .map(|row| {
+            let nominee = (
+                CategoryKey::parse(&row.category).map_err(storage_error)?,
+                NomineeKey::parse(&row.nominee).map_err(storage_error)?,
+            );
             let used = NomineeUse {
                 picks: u64::try_from(row.picks).map_err(storage_error)?,
                 wins: u64::try_from(row.wins).map_err(storage_error)?,
             };
-            usage.nominees.insert((key.clone(), nominee.clone()), used);
-            nominees.push(Nominee {
-                key: nominee,
-                film: FilmKey::parse(&row.film).map_err(storage_error)?,
-                credited: row.credit.clone(),
-                title: row.title.clone(),
-            });
-        }
-        categories.push(Category {
-            key,
-            name: category.name,
-            lead,
-            nominees,
-        });
-    }
-    usage.result_entries = entry_rows
+            Ok((nominee, used))
+        })
+        .collect::<Result<BTreeMap<_, _>, StorageError>>()?;
+    let result_entries = entry_rows
         .into_iter()
         .map(|row| {
             let key = CategoryKey::parse(&row.key).map_err(storage_error)?;
             Ok((key, u64::try_from(row.entries).map_err(storage_error)?))
         })
         .collect::<Result<BTreeMap<_, _>, StorageError>>()?;
+    Ok(Usage {
+        nominees,
+        result_entries,
+    })
+}
 
-    let ceremony_number = u32::try_from(ceremony).map_err(storage_error)?;
-    let season = Season::new(ceremony_number, instant(lock_at)?, films, categories).map_err(storage_error)?;
-    Ok(Some(StoredSeason { season, usage }))
+/// For each category of the season stored under `ceremony` that has a result entry, the winners its latest
+/// entry names. The latest entry is the one with the highest ID, since two may share `recorded_at`.
+async fn read_latest_winners(
+    connection: &mut PgConnection,
+    ceremony: i32,
+) -> Result<BTreeMap<CategoryKey, Vec<NomineeKey>>, StorageError> {
+    let rows = sqlx::query!(
+        r#"SELECT categories.key AS category, nominees.key AS "winner?"
+           FROM categories
+           JOIN LATERAL (
+               SELECT id FROM result_entries WHERE result_entries.category_id = categories.id ORDER BY id DESC LIMIT 1
+           ) AS latest ON true
+           LEFT JOIN result_entry_winners AS winners ON winners.entry_id = latest.id
+           LEFT JOIN nominees ON nominees.id = winners.nominee_id
+           WHERE categories.ceremony = $1"#,
+        ceremony
+    )
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(storage_error)?;
+    let mut latest_winners: BTreeMap<CategoryKey, Vec<NomineeKey>> = BTreeMap::new();
+    for row in rows {
+        let winners = latest_winners
+            .entry(CategoryKey::parse(&row.category).map_err(storage_error)?)
+            .or_default();
+        if let Some(winner) = row.winner {
+            winners.push(NomineeKey::parse(&winner).map_err(storage_error)?);
+        }
+    }
+    Ok(latest_winners)
 }
 
 /// Writes `season` over what is stored under `ceremony`, matching each entry by its key.

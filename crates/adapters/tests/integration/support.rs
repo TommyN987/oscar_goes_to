@@ -1,23 +1,41 @@
-//! What more than one test module needs: the router, its answers, a clock the test sets, and the migration files.
+//! What more than one test module needs: the router, its answers, a clock the test sets, the migration files,
+//! and the seasons.
 
 use std::fmt::Debug;
 use std::fs;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use adapters::clock::SystemClock;
 use adapters::config::CanonicalOrigin;
 use adapters::http::{ApiState, router};
 use adapters::postgres::PostgresStorage;
+use adapters::season_file::parse_season_file;
 use adapters::telemetry::Telemetry;
 use application::admin_emails::AdminEmails;
 use application::clock::Clock;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, Response};
+use domain::season::Season;
 use domain::time::UtcInstant;
 use http_body_util::BodyExt;
 use sqlx::PgPool;
 use tower::ServiceExt;
+
+fn parsed(path: &Path) -> Season {
+    parse_season_file(&fs::read_to_string(path).unwrap()).unwrap()
+}
+
+/// The fixture season: the real 98th, with every nominee.
+pub fn the_98th() -> Season {
+    parsed(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/98.toml"))
+}
+
+/// The 99th as `seasons/` holds it.
+pub fn the_99th() -> Season {
+    parsed(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../seasons/99.toml"))
+}
 
 /// The origin the tests' app is served from. A mutation must carry it in `Origin` (spec rule 3.2.6).
 pub const APP_ORIGIN: &str = "https://gold-ballot.test";

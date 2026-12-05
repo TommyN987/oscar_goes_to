@@ -37,6 +37,9 @@ paths:
 - The season import is a command of the binary, `import_command.rs`, and the use case `application/src/season_import.rs`.
   No route reaches it (spec rule 3.3.5); `scripts/check-architecture.sh` fails if `http/` names it.
   `SeasonStore::import_season` hands the stored season to the use case's decision inside its transaction, so what is checked is what is written.
+- The current season is read by `application/src/season.rs` through `SeasonStore::read_season_with_highest_ceremony`, in one snapshot.
+  It shares `read_season` in `postgres/season.rs` with the import, which takes its locks first.
+  The HTTP adapter composes a nominee's two lines (spec rule 4.1.12); the domain only knows what a category leads with.
 - Scores are derived on every read and never stored.
 
 ## Errors
