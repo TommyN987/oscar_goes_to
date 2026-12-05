@@ -46,6 +46,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/blocked-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List blocked accounts
+         * @description Every Google account the admin has removed, the most recently removed first, with its email and when;
+         *     for the admin only (spec rules 3.3.3 and 4.8.8.4).
+         */
+        get: operations["list_blocked_accounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/players": {
         parameters: {
             query?: never;
@@ -216,6 +237,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description A Google account the admin has removed, as the blocked list shows it. */
+        AdminBlockedAccount: {
+            email: string;
+            /**
+             * Format: date-time
+             * @description When the admin removed the player, in RFC 3339, UTC.
+             */
+            removed_at: string;
+        };
         /** @description A player as the admin's list shows them. */
         AdminPlayer: {
             /** @description Null until the player has chosen one. */
@@ -247,7 +277,7 @@ export interface components {
          * @description A stable, machine-readable error code. Clients branch on it, so a code is never renamed.
          * @enum {string}
          */
-        ErrorCode: "not_found" | "payload_too_large" | "database_unavailable" | "not_signed_in" | "session_ended" | "internal" | "origin_refused" | "json_required" | "invalid_body" | "method_not_allowed" | "sign_in_unavailable" | "display_name_taken" | "display_name_invalid" | "admin_only" | "cannot_remove_yourself" | "player_not_found";
+        ErrorCode: "not_found" | "payload_too_large" | "database_unavailable" | "not_signed_in" | "session_ended" | "internal" | "origin_refused" | "json_required" | "invalid_body" | "method_not_allowed" | "sign_in_unavailable" | "display_name_taken" | "display_name_invalid" | "admin_only" | "cannot_remove_yourself" | "player_not_found" | "too_many_requests" | "navigation_required";
         Liveness: {
             /** @example ok */
             status: string;
@@ -337,6 +367,17 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description The session went past its write limit (`too_many_requests`). */
+            429: {
+                headers: {
+                    /** @description Whole seconds until a retry can pass. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description The server failed. */
             500: {
                 headers: {
@@ -415,6 +456,64 @@ export interface operations {
             };
             /** @description The body is not declared as JSON. */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The session went past its write limit (`too_many_requests`). */
+            429: {
+                headers: {
+                    /** @description Whole seconds until a retry can pass. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The server failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_blocked_accounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every blocked account, the most recently removed first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminBlockedAccount"][];
+                };
+            };
+            /** @description The request carries no live session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The player is not the admin (`admin_only`). */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -566,6 +665,17 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description The session went past its write limit (`too_many_requests`). */
+            429: {
+                headers: {
+                    /** @description Whole seconds until a retry can pass. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description The server failed. */
             500: {
                 headers: {
@@ -679,13 +789,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Google's consent page. */
+            /** @description Google's consent page; or `/sign-in?failure=too_many_requests` once this client has gone past its sign-in limit (spec rule 6.5.3). */
             303: {
                 headers: {
                     Location?: string;
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The browser fetched it as something other than a page (`navigation_required`); only a navigation signs in. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
             };
             /** @description The server failed. */
             500: {
@@ -723,13 +842,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The return path once signed in, or `/sign-in?failure=` `canceled`, `google_error`, `unverified_email` or `server_error`, with the attempt's `return_to`; or `/sign-in?failure=blocked` for an account the admin removed. */
+            /** @description The return path once signed in, or `/sign-in?failure=` `canceled`, `google_error`, `unverified_email` or `server_error`, with the attempt's `return_to`; or `/sign-in?failure=blocked` for an account the admin removed; or `/sign-in?failure=too_many_requests` once this client has gone past its sign-in limit (spec rule 6.5.3). */
             303: {
                 headers: {
                     Location?: string;
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The browser fetched it as something other than a page (`navigation_required`); only a navigation signs in. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
             };
             /** @description Sign-in with Google is not set up on this server. */
             503: {
@@ -801,6 +929,17 @@ export interface operations {
             /** @description The body is not declared as JSON. */
             415: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The session went past its write limit (`too_many_requests`). */
+            429: {
+                headers: {
+                    /** @description Whole seconds until a retry can pass. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {

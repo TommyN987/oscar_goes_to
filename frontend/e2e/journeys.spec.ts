@@ -176,7 +176,7 @@ test('rule 4.8.11.1: the sign-in page’s link opens the privacy note, which a s
 });
 
 // Rule 1.6.7's removal and block; plan item P9.1 closes it once the leaderboard exists to leave.
-test('rules 4.8.8.2, 3.2.5, 3.1.5 and 4.8.10.3: the admin removes a player, whose session ends and whose sign-in is refused', async ({
+test('rules 4.8.8.2, 4.8.8.4, 3.2.5, 3.1.5 and 4.8.10.3: the admin removes a player, whose session ends and whose sign-in is refused', async ({
 	page,
 	request
 }) => {
@@ -192,7 +192,10 @@ test('rules 4.8.8.2, 3.2.5, 3.1.5 and 4.8.10.3: the admin removes a player, whos
 	await signIn(page, admin);
 	await chooseName(page, admin.googleName);
 	await page.goto('/admin/players');
-	const row = page.getByRole('row').filter({ hasText: player.email });
+	const row = page
+		.getByRole('table', { name: 'Who’s in the room.' })
+		.getByRole('row')
+		.filter({ hasText: player.email });
 	await expect(row).toContainText(player.googleName);
 
 	await row.getByRole('button', { name: `Remove ${player.googleName}` }).click();
@@ -202,6 +205,12 @@ test('rules 4.8.8.2, 3.2.5, 3.1.5 and 4.8.10.3: the admin removes a player, whos
 		.click();
 
 	await expect(row).toHaveCount(0);
+	await expect(
+		page
+			.getByRole('table', { name: 'Blocked accounts' })
+			.getByRole('row')
+			.filter({ hasText: player.email })
+	).toHaveCount(1);
 	const oldSession = await request.get('/api/session', {
 		headers: { Cookie: `__Host-session=${session?.value}` }
 	});

@@ -20,6 +20,8 @@ the index's digest covers the digests it lists.
 
 The service's settings live in the `deploy` recipe of the `justfile`:
 region `europe-west1`, at most one instance, scale to zero, request-based billing, 256 MiB, first-generation environment.
+The single instance also holds the app's rate limits in its memory (spec rule 6.5.3); a second one would let each client and session twice as far.
+They take the client's address from the last `X-Forwarded-For` entry, which Cloud Run's own front end appends; a load balancer in front would append its own, and every client would share one budget.
 The recipe also mounts five secrets as environment variables, so the service definition holds no secret value:
 
 - `database-url` as `DATABASE_URL`;

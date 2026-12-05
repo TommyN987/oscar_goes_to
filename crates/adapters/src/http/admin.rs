@@ -1,7 +1,8 @@
-//! The admin's player operations: list players and remove a player (spec rules 1.6.7, 3.3.3 and 4.8.8.1–4.8.8.3).
+//! The admin's player operations: list players, remove a player and list the blocked accounts
+//! (spec rules 1.6.7, 3.3.3 and 4.8.8.1–4.8.8.4).
 
 use application::admin;
-use application::storage::ListedPlayer;
+use application::storage::{BlockedAccount, ListedPlayer};
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -39,6 +40,26 @@ impl TryFrom<ListedPlayer> for AdminPlayer {
             display_name: player.display_name.map(|name| name.as_str().to_owned()),
             email: player.email,
             joined_at: rfc_3339(player.joined_at)?,
+        })
+    }
+}
+
+/// A Google account the admin has removed, as the blocked list shows it.
+#[derive(Serialize, ToSchema)]
+pub struct AdminBlockedAccount {
+    email: String,
+    /// When the admin removed the player, in RFC 3339, UTC.
+    #[schema(format = DateTime)]
+    removed_at: String,
+}
+
+impl TryFrom<BlockedAccount> for AdminBlockedAccount {
+    type Error = ApiError;
+
+    fn try_from(account: BlockedAccount) -> Result<Self, ApiError> {
+        Ok(Self {
+            email: account.email,
+            removed_at: rfc_3339(account.removed_at)?,
         })
     }
 }
@@ -103,6 +124,7 @@ pub async fn list_players(
         (status = NOT_FOUND, description = "No player has this ID (`player_not_found`).", body = ApiError),
         (status = CONFLICT, description = "The admin cannot remove themself (`cannot_remove_yourself`).", body = ApiError),
         (status = PAYLOAD_TOO_LARGE, description = "The body is too large.", body = ApiError),
+        (status = TOO_MANY_REQUESTS, description = "The session went past its write limit (`too_many_requests`).", body = ApiError, headers(("Retry-After" = u64, description = "Whole seconds until a retry can pass."))),
         (status = UNSUPPORTED_MEDIA_TYPE, description = "The body is not declared as JSON.", body = ApiError),
         (status = INTERNAL_SERVER_ERROR, description = "The server failed.", body = ApiError),
     )
@@ -121,4 +143,33 @@ pub async fn remove_player(
     };
     admin::remove_player(&actor, player, &state.storage, state.clock.as_ref()).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// List blocked accounts
+///
+/// Every Google account the admin has removed, the most recently removed first, with its email and when;
+/// for the admin only (spec rules 3.3.3 and 4.8.8.4).
+#[utoipa::path(
+    get,
+    path = "/admin/blocked-accounts",
+    operation_id = "list_blocked_accounts",
+    tag = "admin",
+    responses(
+        (status = OK, description = "Every blocked account, the most recently removed first.", body = Vec<AdminBlockedAccount>),
+        (status = UNAUTHORIZED, description = "The request carries no live session.", body = ApiError),
+        (status = FORBIDDEN, description = "The player is not the admin (`admin_only`).", body = ApiError),
+        (status = INTERNAL_SERVER_ERROR, description = "The server failed.", body = ApiError),
+    )
+)]
+pub async fn list_blocked_accounts(
+    State(state): State<ApiState>,
+    RequestActor(actor): RequestActor,
+) -> Result<Json<Vec<AdminBlockedAccount>>, ApiError> {
+    let blocked = admin::list_blocked_accounts(&actor, &state.storage).await?;
+    Ok(Json(
+        blocked
+            .into_iter()
+            .map(AdminBlockedAccount::try_from)
+            .collect::<Result<_, _>>()?,
+    ))
 }

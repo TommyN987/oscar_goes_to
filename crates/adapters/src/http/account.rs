@@ -36,6 +36,7 @@ pub struct DisplayNameInput {
         (status = FORBIDDEN, description = "The request did not come from the app.", body = ApiError),
         (status = CONFLICT, description = "Another player holds the name, in this case or another (`display_name_taken`).", body = ApiError),
         (status = PAYLOAD_TOO_LARGE, description = "The body is too large.", body = ApiError),
+        (status = TOO_MANY_REQUESTS, description = "The session went past its write limit (`too_many_requests`).", body = ApiError, headers(("Retry-After" = u64, description = "Whole seconds until a retry can pass."))),
         (status = UNSUPPORTED_MEDIA_TYPE, description = "The body is not declared as JSON.", body = ApiError),
         (status = INTERNAL_SERVER_ERROR, description = "The server failed.", body = ApiError),
     )
@@ -65,6 +66,7 @@ pub async fn set_display_name(
         (status = UNAUTHORIZED, description = "The request carries no live session.", body = ApiError),
         (status = FORBIDDEN, description = "The request did not come from the app.", body = ApiError),
         (status = PAYLOAD_TOO_LARGE, description = "The body is too large.", body = ApiError),
+        (status = TOO_MANY_REQUESTS, description = "The session went past its write limit (`too_many_requests`).", body = ApiError, headers(("Retry-After" = u64, description = "Whole seconds until a retry can pass."))),
         (status = UNSUPPORTED_MEDIA_TYPE, description = "The body is not declared as JSON.", body = ApiError),
         (status = INTERNAL_SERVER_ERROR, description = "The server failed.", body = ApiError),
     )

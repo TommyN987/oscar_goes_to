@@ -4,7 +4,9 @@
 use adapters::postgres::PostgresStorage;
 use application::actor::Actor;
 use application::actor::AdminRefusal;
-use application::admin::{ListPlayersError, RemovePlayerError, list_players, remove_player};
+use application::admin::{
+    ListBlockedAccountsError, ListPlayersError, RemovePlayerError, list_blocked_accounts, list_players, remove_player,
+};
 use application::admin_emails::AdminEmails;
 use application::clock::Clock;
 use application::session::{SignInError, authenticate, sign_in};
@@ -91,6 +93,7 @@ async fn rule_3_3_3_only_the_admin_lists_or_removes_players(database: PgPool) {
     let listed_by_nobody = list_players(&Actor::Anonymous, &storage).await;
     let removed_by_a_player = remove_player(&player, sam_id, &storage, &FakeClock::on_day(1)).await;
     let removed_by_nobody = remove_player(&Actor::Anonymous, sam_id, &storage, &FakeClock::on_day(1)).await;
+    let blocked_listed_by_a_player = list_blocked_accounts(&player, &storage).await;
 
     assert!(
         matches!(
@@ -119,6 +122,13 @@ async fn rule_3_3_3_only_the_admin_lists_or_removes_players(database: PgPool) {
             Err(RemovePlayerError::Refused(AdminRefusal::NotSignedIn(_)))
         ),
         "{removed_by_nobody:?}"
+    );
+    assert!(
+        matches!(
+            blocked_listed_by_a_player,
+            Err(ListBlockedAccountsError::Refused(AdminRefusal::NotAdmin))
+        ),
+        "{blocked_listed_by_a_player:?}"
     );
     assert!(
         actor_of(&sam, &storage).await.require_player().is_ok(),
@@ -276,4 +286,32 @@ async fn a_sign_in_during_the_removal_of_its_account_waits_for_it_and_is_refused
 
     let outcome = signing_in.await.unwrap();
     assert!(matches!(outcome, Err(SignInError::Blocked)), "{outcome:?}");
+}
+
+#[sqlx::test]
+async fn rule_4_8_8_4_a_removed_player_appears_in_the_blocked_list_newest_first(database: PgPool) {
+    let storage = PostgresStorage::new(database);
+    let admin = actor_of(&signed_in(ADMIN, 0, &storage).await, &storage).await;
+    let pat_id = id_of(&signed_in("pat", 1, &storage).await, &storage).await;
+    let sam_id = id_of(&signed_in("sam", 1, &storage).await, &storage).await;
+    assert_eq!(list_blocked_accounts(&admin, &storage).await.unwrap(), []);
+
+    remove_player(&admin, sam_id, &storage, &FakeClock::on_day(2))
+        .await
+        .unwrap();
+    remove_player(&admin, pat_id, &storage, &FakeClock::on_day(3))
+        .await
+        .unwrap();
+    let blocked = list_blocked_accounts(&admin, &storage).await.unwrap();
+
+    assert_eq!(
+        blocked
+            .iter()
+            .map(|account| (account.email.as_str(), account.removed_at))
+            .collect::<Vec<_>>(),
+        [
+            ("pat@example.com", FakeClock::on_day(3).now()),
+            ("sam@example.com", FakeClock::on_day(2).now())
+        ]
+    );
 }

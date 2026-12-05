@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "UPDATE sessions SET last_used_at = $2\n             FROM players\n             WHERE sessions.token_hash = $1 AND sessions.last_used_at > $3 AND players.id = sessions.player_id\n             RETURNING players.id, players.email, players.display_name, players.suggested_name",
+  "query": "SELECT players.id, players.email, players.display_name, players.suggested_name,\n                    sessions.last_used_at < $3 AS \"stale!\"\n             FROM sessions JOIN players ON players.id = sessions.player_id\n             WHERE sessions.token_hash = $1 AND sessions.last_used_at > $2",
   "describe": {
     "columns": [
       {
@@ -46,6 +46,12 @@
             "name": "suggested_name"
           }
         }
+      },
+      {
+        "ordinal": 4,
+        "name": "stale!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -59,8 +65,9 @@
       false,
       false,
       true,
-      true
+      true,
+      null
     ]
   },
-  "hash": "ee396ff4fdc344236e6077eef5cde20401f5d5c13f580e82943c48e64bc946b2"
+  "hash": "9a10ddd6be09f351b84725f0627ac503ba5c45518809642debcdbdd0912c1717"
 }

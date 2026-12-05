@@ -4,8 +4,8 @@ use std::error::Error;
 
 use application::session_token::SessionTokenHash;
 use application::storage::{
-    AddOrRefreshPlayerError, DeleteAndBlockError, ListedPlayer, PlayerStore, SessionStore, StorageError,
-    StoreDisplayNameError,
+    AddOrRefreshPlayerError, BlockedAccount, BlockedAccountStore, DeleteAndBlockError, ListedPlayer, PlayerStore,
+    SessionStore, StorageError, StoreDisplayNameError,
 };
 use domain::player::{DisplayName, Player, PlayerId, PlayerName, VerifiedIdentity};
 use domain::time::UtcInstant;
@@ -186,6 +186,28 @@ impl PlayerStore for PostgresStorage {
     }
 }
 
+impl BlockedAccountStore for PostgresStorage {
+    #[tracing::instrument(
+        name = "postgres.blocked_account.list",
+        skip_all,
+        fields(otel.kind = "client", db.system.name = "postgresql")
+    )]
+    async fn list_blocked_accounts(&self) -> Result<Vec<BlockedAccount>, StorageError> {
+        let rows = sqlx::query!("SELECT email, removed_at FROM blocked_accounts ORDER BY removed_at DESC, email")
+            .fetch_all(&self.database)
+            .await
+            .map_err(storage_error)?;
+        rows.into_iter()
+            .map(|row| {
+                Ok(BlockedAccount {
+                    email: row.email,
+                    removed_at: instant(row.removed_at)?,
+                })
+            })
+            .collect()
+    }
+}
+
 /// Holds the lock on the Google account keyed by `subject` until `transaction` ends.
 ///
 /// Adding or refreshing a player and removing one take it before they read the account's state, so a sign-in
@@ -238,15 +260,16 @@ impl SessionStore for PostgresStorage {
         token_hash: &SessionTokenHash,
         now: UtcInstant,
         live_if_used_after: UtcInstant,
+        record_if_used_before: UtcInstant,
     ) -> Result<Option<Player>, StorageError> {
         let Some(row) = sqlx::query!(
-            "UPDATE sessions SET last_used_at = $2
-             FROM players
-             WHERE sessions.token_hash = $1 AND sessions.last_used_at > $3 AND players.id = sessions.player_id
-             RETURNING players.id, players.email, players.display_name, players.suggested_name",
+            "SELECT players.id, players.email, players.display_name, players.suggested_name,
+                    sessions.last_used_at < $3 AS \"stale!\"
+             FROM sessions JOIN players ON players.id = sessions.player_id
+             WHERE sessions.token_hash = $1 AND sessions.last_used_at > $2",
             token_hash.as_bytes().as_slice(),
-            timestamp(now)?,
             timestamp(live_if_used_after)?,
+            timestamp(record_if_used_before)?,
         )
         .fetch_optional(&self.database)
         .await
@@ -254,6 +277,18 @@ impl SessionStore for PostgresStorage {
         else {
             return Ok(None);
         };
+        if row.stale {
+            // A sign-out between the read and this write leaves nothing to update, and the request still ends.
+            // Of two requests that both read a stale use, the later instant stays, whichever writes last.
+            sqlx::query!(
+                "UPDATE sessions SET last_used_at = $2 WHERE token_hash = $1 AND last_used_at < $2",
+                token_hash.as_bytes().as_slice(),
+                timestamp(now)?,
+            )
+            .execute(&self.database)
+            .await
+            .map_err(storage_error)?;
+        }
 
         let name = match row.display_name {
             Some(chosen) => PlayerName::Chosen(DisplayName::parse(&chosen).map_err(storage_error)?),
@@ -266,6 +301,22 @@ impl SessionStore for PostgresStorage {
             email: row.email,
             name,
         }))
+    }
+
+    #[tracing::instrument(
+        name = "postgres.session.purge_ended",
+        skip_all,
+        fields(otel.kind = "client", db.system.name = "postgresql")
+    )]
+    async fn purge_ended_sessions(&self, live_if_used_after: UtcInstant) -> Result<(), StorageError> {
+        sqlx::query!(
+            "DELETE FROM sessions WHERE last_used_at <= $1",
+            timestamp(live_if_used_after)?
+        )
+        .execute(&self.database)
+        .await
+        .map_err(storage_error)?;
+        Ok(())
     }
 
     #[tracing::instrument(

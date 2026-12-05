@@ -18,6 +18,7 @@ axum = "0.8.9"
 # Decodes the parts of an ID token; already in the tree through axum.
 base64 = "0.23.1"
 domain = { version = "0.1.0", path = "../domain" }
+governor = "0.10.4"
 opentelemetry = "=0.33.1"
 opentelemetry-appender-tracing = "=0.33.1"
 opentelemetry-otlp = { version = "=0.33.1", default-features = false, features = ["http-proto", "reqwest-blocking-client", "reqwest-rustls", "trace", "metrics", "logs"] }

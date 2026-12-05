@@ -82,6 +82,26 @@
               }
             }
           },
+          "429": {
+            "description": "The session went past its write limit (`too_many_requests`).",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "Whole seconds until a retry can pass."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The server failed.",
             "content": {
@@ -169,6 +189,81 @@
           },
           "415": {
             "description": "The body is not declared as JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The session went past its write limit (`too_many_requests`).",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "Whole seconds until a retry can pass."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/blocked-accounts": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "List blocked accounts",
+        "description": "Every Google account the admin has removed, the most recently removed first, with its email and when;\nfor the admin only (spec rules 3.3.3 and 4.8.8.4).",
+        "operationId": "list_blocked_accounts",
+        "responses": {
+          "200": {
+            "description": "Every blocked account, the most recently removed first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminBlockedAccount"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request carries no live session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The player is not the admin (`admin_only`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -349,6 +444,26 @@
               }
             }
           },
+          "429": {
+            "description": "The session went past its write limit (`too_many_requests`).",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "Whole seconds until a retry can pass."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The server failed.",
             "content": {
@@ -481,11 +596,21 @@
         ],
         "responses": {
           "303": {
-            "description": "Google's consent page.",
+            "description": "Google's consent page; or `/sign-in?failure=too_many_requests` once this client has gone past its sign-in limit (spec rule 6.5.3).",
             "headers": {
               "Location": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The browser fetched it as something other than a page (`navigation_required`); only a navigation signs in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -552,11 +677,21 @@
         ],
         "responses": {
           "303": {
-            "description": "The return path once signed in, or `/sign-in?failure=` `canceled`, `google_error`, `unverified_email` or `server_error`, with the attempt's `return_to`; or `/sign-in?failure=blocked` for an account the admin removed.",
+            "description": "The return path once signed in, or `/sign-in?failure=` `canceled`, `google_error`, `unverified_email` or `server_error`, with the attempt's `return_to`; or `/sign-in?failure=blocked` for an account the admin removed; or `/sign-in?failure=too_many_requests` once this client has gone past its sign-in limit (spec rule 6.5.3).",
             "headers": {
               "Location": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The browser fetched it as something other than a page (`navigation_required`); only a navigation signs in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
                 }
               }
             }
@@ -646,6 +781,26 @@
               }
             }
           },
+          "429": {
+            "description": "The session went past its write limit (`too_many_requests`).",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "Whole seconds until a retry can pass."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "The server failed.",
             "content": {
@@ -662,6 +817,24 @@
   },
   "components": {
     "schemas": {
+      "AdminBlockedAccount": {
+        "type": "object",
+        "description": "A Google account the admin has removed, as the blocked list shows it.",
+        "required": [
+          "email",
+          "removed_at"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "removed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the admin removed the player, in RFC 3339, UTC."
+          }
+        }
+      },
       "AdminPlayer": {
         "type": "object",
         "description": "A player as the admin's list shows them.",
@@ -744,7 +917,9 @@
           "display_name_invalid",
           "admin_only",
           "cannot_remove_yourself",
-          "player_not_found"
+          "player_not_found",
+          "too_many_requests",
+          "navigation_required"
         ]
       },
       "Liveness": {

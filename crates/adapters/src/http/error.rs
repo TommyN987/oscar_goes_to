@@ -2,7 +2,7 @@
 
 use application::account::{DeleteAccountError, SetDisplayNameError};
 use application::actor::{AdminRefusal, NotSignedIn};
-use application::admin::{ListPlayersError, RemovePlayerError};
+use application::admin::{ListBlockedAccountsError, ListPlayersError, RemovePlayerError};
 use application::session::{SignInError, SignOutError};
 use application::storage::StorageError;
 use axum::Json;
@@ -45,6 +45,11 @@ pub enum ErrorCode {
     CannotRemoveYourself,
     /// No player has the ID: removed or deleted meanwhile, or never there.
     PlayerNotFound,
+    /// The client or session went past its rate limit (spec rule 6.5.3).
+    TooManyRequests,
+    /// Sign-in was fetched as something other than a page, such as an image another site embeds; only a navigation
+    /// reaches sign-in, so no site can spend its visitors' sign-in limit.
+    NavigationRequired,
 }
 
 impl ErrorCode {
@@ -65,6 +70,8 @@ impl ErrorCode {
             Self::AdminOnly => StatusCode::FORBIDDEN,
             Self::CannotRemoveYourself => StatusCode::CONFLICT,
             Self::PlayerNotFound => StatusCode::NOT_FOUND,
+            Self::TooManyRequests => StatusCode::TOO_MANY_REQUESTS,
+            Self::NavigationRequired => StatusCode::FORBIDDEN,
         }
     }
 }
@@ -86,6 +93,17 @@ impl ApiError {
     /// Refuses a body larger than any operation takes, whether its length was declared or found while reading.
     pub fn payload_too_large() -> Self {
         Self::new(ErrorCode::PayloadTooLarge, "The request body is too large.")
+    }
+
+    pub fn too_many_requests() -> Self {
+        Self::new(
+            ErrorCode::TooManyRequests,
+            "Too many requests at once. Wait a moment, then try again.",
+        )
+    }
+
+    pub fn navigation_required() -> Self {
+        Self::new(ErrorCode::NavigationRequired, "Sign in from the app's sign-in page.")
     }
 
     pub fn session_ended() -> Self {
@@ -160,6 +178,15 @@ impl From<ListPlayersError> for ApiError {
         match error {
             ListPlayersError::Refused(refusal) => refusal.into(),
             ListPlayersError::Storage(failure) => failure.into(),
+        }
+    }
+}
+
+impl From<ListBlockedAccountsError> for ApiError {
+    fn from(error: ListBlockedAccountsError) -> Self {
+        match error {
+            ListBlockedAccountsError::Refused(refusal) => refusal.into(),
+            ListBlockedAccountsError::Storage(failure) => failure.into(),
         }
     }
 }

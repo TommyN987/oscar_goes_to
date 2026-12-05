@@ -158,3 +158,34 @@ async fn a_player_is_refused_both_operations_as_not_the_admin(database: PgPool) 
     assert_eq!(not_a_number_by_pat.status(), StatusCode::FORBIDDEN);
     assert_eq!(body_json(not_a_number_by_pat).await["code"], "admin_only");
 }
+
+#[sqlx::test]
+async fn the_admin_lists_each_blocked_account_with_its_email_and_removal_instant(database: PgPool) {
+    let app = app_with_an_admin(database);
+    let admin = signed_in_cookie_of(&app, "admin", "Admin").await;
+    signed_in_cookie_of(&app, "pat", "Pat").await;
+    let pat_id = listed(&app, &admin, "pat@example.com").await.unwrap()["id"].clone();
+    remove(&app, &admin, &pat_id).await;
+
+    let response = send(
+        &app,
+        Request::get("/api/admin/blocked-accounts")
+            .header(COOKIE, &admin)
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let blocked = body_json(response).await;
+    let blocked = blocked.as_array().unwrap();
+    assert_eq!(blocked.len(), 1);
+    assert_eq!(blocked[0]["email"], "pat@example.com");
+    let removed = blocked[0]["removed_at"].as_str().unwrap();
+    assert!(
+        removed.ends_with('Z') && removed.contains('T'),
+        "RFC 3339 in UTC: {removed}"
+    );
+    // The Google subject the block is keyed on is not the admin's to see.
+    assert_eq!(blocked[0].as_object().unwrap().len(), 2, "{}", blocked[0]);
+}

@@ -8,31 +8,56 @@ export const PLAYERS_DEPENDENCY = 'app:admin-players';
 /** A player as the admin's list shows them (spec rule 4.8.8.1). */
 export type AdminPlayer = components['schemas']['AdminPlayer'];
 
+/** A Google account the admin has removed, as the blocked list shows it (spec rule 4.8.8.4). */
+export type AdminBlockedAccount = components['schemas']['AdminBlockedAccount'];
+
 /**
- * How a request for the players ended:
+ * How a request for one of the admin's lists ended:
  * - `signed-out` means the request had no live session, and `ended` that it presented one the server no longer knows;
  * - `not-admin` means the player is not the admin (spec rule 3.3.3).
  */
-export type PlayersOutcome =
-	| { kind: 'listed'; players: AdminPlayer[] }
-	| { kind: 'not-admin' }
-	| { kind: 'signed-out'; ended: boolean };
+type AdminListOutcome<Listed> =
+	Listed | { kind: 'not-admin' } | { kind: 'signed-out'; ended: boolean };
 
-/** Reads every player, newest first. Any other failure throws, for the error page to show. */
-export async function listPlayers(
-	fetch: typeof globalThis.fetch = globalThis.fetch
-): Promise<PlayersOutcome> {
-	const { data, error, response } = await client.GET('/api/admin/players', { fetch });
-	if (data !== undefined) {
-		return { kind: 'listed', players: data };
-	}
+export type PlayersOutcome = AdminListOutcome<{ kind: 'listed'; players: AdminPlayer[] }>;
+export type BlockedAccountsOutcome = AdminListOutcome<{
+	kind: 'listed';
+	accounts: AdminBlockedAccount[];
+}>;
+
+/** The refusals both lists share. Any other failure throws, for the error page to show. */
+function refusal(
+	list: string,
+	response: Response,
+	error: { code?: string } | undefined
+): { kind: 'not-admin' } | { kind: 'signed-out'; ended: boolean } {
 	if (response.status === 401) {
 		return { kind: 'signed-out', ended: error?.code === 'session_ended' };
 	}
 	if (error?.code === 'admin_only') {
 		return { kind: 'not-admin' };
 	}
-	throw new Error(`the players could not be read: ${response.status}`);
+	throw new Error(`the ${list} could not be read: ${response.status}`);
+}
+
+/** Reads every player, newest first. */
+export async function listPlayers(
+	fetch: typeof globalThis.fetch = globalThis.fetch
+): Promise<PlayersOutcome> {
+	const { data, error, response } = await client.GET('/api/admin/players', { fetch });
+	return data === undefined
+		? refusal('players', response, error)
+		: { kind: 'listed', players: data };
+}
+
+/** Reads every blocked account, the most recently removed first. */
+export async function listBlockedAccounts(
+	fetch: typeof globalThis.fetch = globalThis.fetch
+): Promise<BlockedAccountsOutcome> {
+	const { data, error, response } = await client.GET('/api/admin/blocked-accounts', { fetch });
+	return data === undefined
+		? refusal('blocked accounts', response, error)
+		: { kind: 'listed', accounts: data };
 }
 
 /**

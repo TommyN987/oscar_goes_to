@@ -49,7 +49,10 @@ paths:
 - Handlers stay thin: extract, call a use case, map the result.
 - An `/api` mutation must carry the canonical `Origin` and a JSON `Content-Type`; `http/mutation_guard.rs` refuses it otherwise (spec rule 3.2.6).
   It reads its body with `ApiJson<T>` after `SignedInActor`, and takes `EmptyObject` when it has no input.
-  It declares 400, 401, 403, 413 and 415; the walk in `tests/integration/openapi_walk.rs` fails if it gets a 401, 403 or 415 left undeclared.
+  It declares 400, 401, 403, 413, 415 and 429; the walk in `tests/integration/openapi_walk.rs` fails if it gets a 401, 403 or 415 left undeclared.
+- `http/rate_limit.rs` counts every mutation against its session and its client, and each sign-in against its client, in memory (spec rule 6.5.3).
+  The client is the address Cloud Run appends last to `X-Forwarded-For`, an IPv6 address by its /64; an earlier entry is the client's to forge.
+  A refused sign-in redirects to the sign-in page, as sign-in's other failures do; a refused mutation is 429.
 - Every `/api` answer carries `Cache-Control: no-store`, set once in `http/mod.rs`; a handler sets no cache header.
 - A cookie header is read as bytes: another cookie of the host may hold bytes that are not ASCII.
 - Every API error is an `ApiError` from `crates/adapters/src/http/error.rs`, with a stable `ErrorCode`. A code is never renamed.
