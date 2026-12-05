@@ -72,6 +72,10 @@ paths:
 - Postgres stores and compares; it decides nothing. The application writes every timestamp from the clock port,
   so no column defaults to `now()`, and it computes every derived value, such as a display name's uniqueness key.
 - A constraint has an explicit name, and the test of a refused statement asserts that name.
+- A pick and a winner reference their nominee through (category, nominee), so Postgres keeps each to its own category (spec rule 4.1.10).
+  The results log is append-only by its use cases. Postgres nulls an entry's author when that player is deleted,
+  and deletes a category's or nominee's results with it when a forced import removes one (spec rule 4.1.6).
+  A category's result is its entry with the highest ID, not the latest `recorded_at`, which two entries may share.
 - Builds are offline: `query!` reads the metadata in `.sqlx`. After changing a query or a migration, run
   `just prepare-sqlx`; `just check-rust` fails on stale metadata.
 - Call the sqlx CLI only through `just`, or with `--no-dotenv`: it echoes a line of `.env` it cannot parse.

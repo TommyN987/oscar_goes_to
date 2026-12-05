@@ -198,6 +198,36 @@ async fn rows_referencing(player: i64, database: &PgPool) -> Vec<(String, i64)> 
     counts
 }
 
+/// Gives `player` a will-win pick, and a result they recorded as if the admin, in a season of one category.
+async fn give_a_pick_and_a_recorded_result(player: i64, database: &PgPool) {
+    sqlx::query(
+        "WITH season AS (
+             INSERT INTO seasons (ceremony, lock_at) VALUES (99, TIMESTAMPTZ '2027-03-14 23:00:00+00') RETURNING ceremony
+         ), film AS (
+             INSERT INTO films (ceremony, key, title) SELECT ceremony, 'oppenheimer', 'Oppenheimer' FROM season
+             RETURNING id, ceremony
+         ), category AS (
+             INSERT INTO categories (ceremony, key, name, position, leads_with)
+             SELECT ceremony, 'best-picture', 'Best Picture', 1, 'film' FROM film RETURNING id
+         ), nominee AS (
+             INSERT INTO nominees (category_id, key, position, film_id)
+             SELECT category.id, 'oppenheimer', 1, film.id FROM category, film RETURNING id, category_id
+         ), pick AS (
+             INSERT INTO picks (player_id, category_id, kind, nominee_id)
+             SELECT $1, category_id, 'will_win', id FROM nominee
+         ), entry AS (
+             INSERT INTO result_entries (category_id, recorded_at, recorded_by)
+             SELECT category_id, TIMESTAMPTZ '2027-03-15 02:00:00+00', $1 FROM nominee RETURNING id, category_id
+         )
+         INSERT INTO result_entry_winners (entry_id, category_id, nominee_id)
+         SELECT entry.id, entry.category_id, nominee.id FROM entry, nominee",
+    )
+    .bind(player)
+    .execute(database)
+    .await
+    .unwrap();
+}
+
 #[sqlx::test]
 async fn rule_1_6_6_after_deletion_no_row_references_the_player(database: PgPool) {
     let storage = PostgresStorage::new(database.clone());
@@ -207,6 +237,7 @@ async fn rule_1_6_6_after_deletion_no_row_references_the_player(database: PgPool
     let pat_id = pat_acting.require_player().unwrap().id.value();
     let sam_id = actor_of(&sam, &storage).await.require_player().unwrap().id.value();
     set_display_name(&pat_acting, "Pat", &storage).await.unwrap();
+    give_a_pick_and_a_recorded_result(pat_id, &database).await;
     let before = rows_referencing(pat_id, &database).await;
     let sams_before = rows_referencing(sam_id, &database).await;
 
@@ -216,8 +247,19 @@ async fn rule_1_6_6_after_deletion_no_row_references_the_player(database: PgPool
         before.contains(&("sessions.player_id".into(), 1)),
         "the catalog lists the sessions, and Pat had one: {before:?}"
     );
+    assert!(
+        before.contains(&("picks.player_id".into(), 1)) && before.contains(&("result_entries.recorded_by".into(), 1)),
+        "the catalog lists picks and the results log, and Pat had a row in each: {before:?}"
+    );
     let after = rows_referencing(pat_id, &database).await;
     assert!(after.iter().all(|(_, count)| *count == 0), "{after:?}");
+    // The log entry stays, with no one named as its author: spec rule 3.5.2's half, which P8.1 closes.
+    let entries_without_an_author: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM result_entries WHERE recorded_by IS NULL")
+            .fetch_one(&database)
+            .await
+            .unwrap();
+    assert_eq!(entries_without_an_author, 1);
     assert_eq!(
         rows_referencing(sam_id, &database).await,
         sams_before,

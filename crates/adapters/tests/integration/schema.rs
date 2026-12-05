@@ -1,11 +1,9 @@
 //! The schema the migrations build, probed with direct SQL.
 
-use std::fmt::Debug;
-
 use adapters::postgres;
 use sqlx::PgPool;
 
-use crate::support::migration_file_versions;
+use crate::support::{migration_file_versions, violated_constraint};
 
 /// The version of every migration the database records as applied, with the time it was applied.
 async fn applied_migrations(database: &PgPool) -> Vec<(i64, String)> {
@@ -44,7 +42,8 @@ async fn columns(database: &PgPool) -> Vec<String> {
 }
 
 /// A new column fails this test, so it is weighed against the rule before it lands.
-/// No table names a season either: an account belongs to no season and outlives each one (spec rule 1.6.5).
+/// The identity tables name no season: an account belongs to no season and outlives each one (spec rule 1.6.5).
+/// The game's tables hold no personal column: a pick and a result entry name a player only by ID.
 #[sqlx::test]
 async fn rule_3_5_1_the_schema_holds_these_columns_and_no_other(database: PgPool) {
     assert_eq!(
@@ -53,6 +52,27 @@ async fn rule_3_5_1_the_schema_holds_these_columns_and_no_other(database: PgPool
             "blocked_accounts.google_subject text not null",
             "blocked_accounts.email text not null",
             "blocked_accounts.removed_at timestamp with time zone not null",
+            "categories.id bigint not null",
+            "categories.ceremony integer not null",
+            "categories.key text not null",
+            "categories.name text not null",
+            "categories.position integer not null",
+            "categories.leads_with text not null",
+            "films.id bigint not null",
+            "films.ceremony integer not null",
+            "films.key text not null",
+            "films.title text not null",
+            "nominees.id bigint not null",
+            "nominees.category_id bigint not null",
+            "nominees.key text not null",
+            "nominees.position integer not null",
+            "nominees.film_id bigint not null",
+            "nominees.credit text",
+            "nominees.title text",
+            "picks.player_id bigint not null",
+            "picks.category_id bigint not null",
+            "picks.kind text not null",
+            "picks.nominee_id bigint not null",
             "players.id bigint not null",
             "players.google_subject text not null",
             "players.email text not null",
@@ -60,6 +80,16 @@ async fn rule_3_5_1_the_schema_holds_these_columns_and_no_other(database: PgPool
             "players.display_name_key text",
             "players.suggested_name text",
             "players.created_at timestamp with time zone not null",
+            "result_entries.id bigint not null",
+            "result_entries.category_id bigint not null",
+            "result_entries.recorded_at timestamp with time zone not null",
+            "result_entries.recorded_by bigint",
+            "result_entry_winners.entry_id bigint not null",
+            "result_entry_winners.category_id bigint not null",
+            "result_entry_winners.nominee_id bigint not null",
+            "seasons.ceremony integer not null",
+            "seasons.lock_at timestamp with time zone not null",
+            "seasons.nominations_on date",
             "sessions.token_hash bytea not null",
             "sessions.player_id bigint not null",
             "sessions.last_used_at timestamp with time zone not null",
@@ -110,15 +140,6 @@ async fn insert_session(database: &PgPool, token_hash: &[u8], player_id: i64) ->
     .execute(database)
     .await
     .map(|_| ())
-}
-
-/// The name of the constraint that refused a statement.
-fn violated_constraint<T: Debug>(outcome: Result<T, sqlx::Error>) -> String {
-    let error = outcome.expect_err("the statement must be refused");
-    let Some(constraint) = error.as_database_error().and_then(|error| error.constraint()) else {
-        panic!("the statement must be refused by a constraint, not with: {error}");
-    };
-    constraint.to_owned()
 }
 
 #[sqlx::test]

@@ -15,6 +15,7 @@ mod admin;
 mod admin_api;
 #[cfg(feature = "fake-identity")]
 mod fake_sign_in;
+mod game_schema;
 mod google_sign_in;
 mod http;
 mod openapi_walk;

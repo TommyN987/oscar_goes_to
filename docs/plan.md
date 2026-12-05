@@ -186,6 +186,12 @@ Needs P2.5 and P1.2.
   - **4.7.2** keeps two families for the app's own text: Google Sans, self-hosted under the OFL, sets only the Google button,
     whose guidelines (rule 4.8.1.5) name it;
   - the blocked page's "Use a different Google account" stays a plain button.
+- **1.2.1** left P4.1 for P6.1 under D22 before it was built, with Tommy's approval on 2026-12-05:
+  "a second write replaces the first" needs the set-pick operation P6.1 builds. P4.1 proves that Postgres rejects a second pick (4.1.10).
+- P4.1's choices, with Tommy's approval on 2026-12-05:
+  - results are a log of whole results: each entry holds a category's winners, none when cleared, and the latest entry is the result;
+  - a pick is one row, with its kind; clearing a pick deletes its row;
+  - `seasons.nominations_on` lands with the schema, for P5.3 (rule 4.1.11) to show.
 - P3.8's removal deletes the player and blocks the account in one storage method, in one transaction, with Tommy's approval on 2026-12-04.
 - P3.8's "Use a different Google account" starts sign-in with Google's account chooser; a signed-in non-admin who opens the admin page goes home.
   Both with Tommy's approval on 2026-12-04.
@@ -217,9 +223,9 @@ Needs P3.1, P2.2 and P2.6.
 
 | # | Level | Item | Rules | Needs | Done when |
 |---|---|---|---|---|---|
-| P4.1 | MUST | Game schema: seasons, films, categories, nominees, picks, result entries | 4.1.10, 1.2.1, 1.4.2 | P3.1 | Direct SQL inserts breaking 1.2.1 or 1.2.2 are rejected, and no column stores a score |
+| P4.1 | MUST | Game schema: seasons, films, categories, nominees, picks, result entries | 4.1.10, 1.4.2 | P3.1 | Direct SQL inserts breaking 1.2.1 or 1.2.2 are rejected, and no column stores a score |
 | P4.2 | MUST | Seed format, `seasons/99.toml` without nominees, a fixture season | 4.1.1, 4.1.4, 4.1.7, 2.1.1, 1.1.1 | P2.2 | The 99th parses with 24 categories, and a malformed file fails naming the line |
-| P4.3 | MUST | Import command: dry run, apply, force | 4.1.2, 4.1.3, 4.1.5, 4.1.6, 1.1.6, 1.1.7, 1.1.8, 3.3.5 | P4.1, P4.2, P2.6 | A failed import changes nothing; a corrected title or credit keeps its picks; a removal with picks fails without the force flag |
+| P4.3 | MUST | Import command: dry run, apply, force | 4.1.2, 4.1.3, 4.1.5, 4.1.6, 1.1.6, 1.1.7, 1.1.8, 3.3.5 | P4.1, P4.2, P2.6; [review of P4.1](reviews/p4.1-game-schema.md): 2.3 | A failed import changes nothing; a corrected title or credit keeps its picks; a removal with picks fails without the force flag |
 | P4.4 | MUST | Operation: get the current season | 1.1.4, 4.1.12, 1.6.5, 4.8.1.1 | P4.1, P3.2, P3.5.1, O2 | With two seasons seeded, the higher is returned with its derived phase, and a test fixes the two lines of each kind of row; seeding the 99th shows "99" and the 2027 date on the sign-in page |
 | P4.5 | MUST | Production import workflow | 4.1.8, 4.1.9 | P4.3, O1; Tommy runs the bootstrap script | The 99th reaches production by dry run then apply, with no new service revision |
 
@@ -241,7 +247,7 @@ P6.3 decides how a one-line place tells apart two nominees of one category that 
 
 | # | Level | Item | Rules | Needs | Done when |
 |---|---|---|---|---|---|
-| P6.1 | MUST | Operations: get my ballot, set or clear one pick | 4.2.18, 1.2.6, 1.6.4 | P4.1, P3.3, D7 | The five outcomes each have a use-case test, no operation takes another player's ID, and a player without a display name is refused with a code of its own (D7) |
+| P6.1 | MUST | Operations: get my ballot, set or clear one pick | 4.2.18, 1.2.6, 1.6.4, 1.2.1 | P4.1, P3.3, D7 | The five outcomes each have a use-case test, no operation takes another player's ID, and a player without a display name is refused with a code of its own (D7) |
 | P6.2 | MUST | Ballot editing rune module | 4.2.5, 4.2.6, 1.2.8, 6.4.2 | none | With reordered responses, page and server end on the last press; a failed save reverts |
 | P6.3 | MUST | "Make your picks" page | 4.2.1–4.2.4, 4.2.7–4.2.9, 1.2.7, 1.2.9, 6.3.2, 4.8.2.2, 4.8.2.4, 2.3.4, 6.3.1 | P6.1, P6.2, P5.1, P3.5.2, P3.6.1 | A keyboard-only journey completes a ballot, and the picks survive a reload; a sign-in-and-pick journey passes on the test image; the page is registered, and a test finds each category a labeled group whose toggles expose their pressed state and a name such as "Will win: Sean Penn"; a nameless player opening the ballot lands on the name step, and a valid name there opens the ballot |
 | P6.4 | MUST | "Your ballot" review, the empty state, "How it works" | 4.2.10–4.2.13, 4.5.5 | P6.3 | The fixture reads "8 predictions saved · 3 favorites" |
@@ -263,7 +269,7 @@ For M2. Needs P4 and P3; independent of P6.
 
 | # | Level | Item | Rules | Needs | Done when |
 |---|---|---|---|---|---|
-| P8.1 | MUST | Operations: get results, set or clear a category's winners; the results log | 1.3.1, 1.3.4–1.3.7, 4.3.3, 4.3.5, 4.3.7, 3.3.1, 3.5.2 | P4.1, P3.3, P3.7, P3.8 | A player actor is refused with no HTTP involved, a correction leaves two log entries, and deleting an admin who wrote a log entry leaves the entry, with no actor |
+| P8.1 | MUST | Operations: get results, set or clear a category's winners; the results log | 1.3.1, 1.3.4–1.3.7, 4.3.3, 4.3.5, 4.3.7, 3.3.1, 3.5.2 | P4.1, P3.3, P3.7, P3.8; [review of P4.1](reviews/p4.1-game-schema.md): 1.6, 2.5 | A player actor is refused with no HTTP involved, a correction leaves two log entries, and deleting an admin who wrote a log entry leaves the entry, with no actor |
 | P8.2 | MUST | Admin results page, and the admin area's two tabs | 4.3.1, 4.3.2, 4.3.4, 4.3.6, 4.3.8, 4.8.7.1–4.8.7.6, 4.8.8.6 | P8.1, P3.8 | The admin records and corrects a result at 360 px |
 | P8.3 | MUST | Results view of "Your ballot" | 4.2.16, 1.2.10, 4.8.4.1–4.8.4.6 | P8.1, P6.5 | A two-winner fixture marks both pickers Correct |
 
