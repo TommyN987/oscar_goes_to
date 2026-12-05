@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO categories (ceremony, key, name, position, leads_with)\n         SELECT $1, * FROM UNNEST($2::text[], $3::text[], $4::integer[], $5::text[])\n         ON CONFLICT (ceremony, key)\n         DO UPDATE SET name = EXCLUDED.name, position = EXCLUDED.position, leads_with = EXCLUDED.leads_with",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "TextArray",
+        "TextArray",
+        "Int4Array",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8ee4920ec34149496b03a3b2f65a86a288208abb7a73538ab79b4d44d022173f"
+}

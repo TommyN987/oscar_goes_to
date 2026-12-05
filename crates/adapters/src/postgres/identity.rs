@@ -1,7 +1,5 @@
 //! Players, their sessions and the blocked Google accounts in Postgres.
 
-use std::error::Error;
-
 use application::session_token::SessionTokenHash;
 use application::storage::{
     AddOrRefreshPlayerError, BlockedAccount, BlockedAccountStore, DeleteAndBlockError, ListedPlayer, PlayerStore,
@@ -9,32 +7,9 @@ use application::storage::{
 };
 use domain::player::{DisplayName, Player, PlayerId, PlayerName, VerifiedIdentity};
 use domain::time::UtcInstant;
-use sqlx::types::time::OffsetDateTime;
 use sqlx::{Postgres, Transaction};
 
-use super::PostgresStorage;
-use crate::telemetry;
-
-/// Turns a failure into the port's error. It logs the failure, once, and marks the span of the storage call
-/// as failed, so a trace shows which statement it was. Call it inside that span.
-fn storage_error(cause: impl Into<Box<dyn Error + Send + Sync>>) -> StorageError {
-    let error = StorageError::from(cause.into());
-    tracing::error!(error = &error as &dyn Error, "storage failed");
-    telemetry::mark_current_span_failed(&error.to_string());
-    error
-}
-
-/// Postgres keeps microseconds, so every instant the application writes comes back unchanged.
-fn timestamp(instant: UtcInstant) -> Result<OffsetDateTime, StorageError> {
-    let nanos = i128::from(instant.millis_since_epoch()) * 1_000_000;
-    OffsetDateTime::from_unix_timestamp_nanos(nanos).map_err(storage_error)
-}
-
-/// The instant a stored timestamp names, to the millisecond, as the application wrote it.
-fn instant(stored: OffsetDateTime) -> Result<UtcInstant, StorageError> {
-    let millis = i64::try_from(stored.unix_timestamp_nanos() / 1_000_000).map_err(storage_error)?;
-    Ok(UtcInstant::from_millis_since_epoch(millis))
-}
+use super::{PostgresStorage, instant, storage_error, timestamp};
 
 impl PlayerStore for PostgresStorage {
     #[tracing::instrument(

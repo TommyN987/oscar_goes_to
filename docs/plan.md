@@ -203,6 +203,15 @@ Needs P2.5 and P1.2.
     A nominee carries a credit in acting, directing, the screenplays, score, song (its writers) and international feature (its country);
     elsewhere the names are left out, as rule 4.1.1's notes say for the crafts.
 - P4.2 adds a folder check to `scripts/check-architecture.sh`: `frontend/`, `seasons/` and `docs/` at the root, the folders rule 2.1.1 names.
+- P4.3's choices, with Tommy's approval on 2026-12-05:
+  - `gold-ballot import <file>` is a dry run; `--apply` writes, and `--force` (only with `--apply`) deletes what removals in use delete;
+  - a removal is in use when any pick names the nominee, or any result entry, past or latest, names it a winner;
+    a category is in use when it has any result entry. The report counts picks, wins and result entries;
+  - the import refuses a file not named for its ceremony, as `98.toml` for the 98th.
+- P4.3's import runs in one transaction that reads the stored season, decides, and writes or rolls back:
+  a dry run reports exactly what an apply would write, a pick added meanwhile waits for the import's lock,
+  and imports of one ceremony take turns. An apply that changes nothing writes nothing.
+  The import neither migrates nor starts telemetry; `just import` migrates the local database first.
 - P3.8's removal deletes the player and blocks the account in one storage method, in one transaction, with Tommy's approval on 2026-12-04.
 - P3.8's "Use a different Google account" starts sign-in with Google's account chooser; a signed-in non-admin who opens the admin page goes home.
   Both with Tommy's approval on 2026-12-04.
@@ -259,7 +268,7 @@ P6.3 decides how a one-line place tells apart two nominees of one category that 
 
 | # | Level | Item | Rules | Needs | Done when |
 |---|---|---|---|---|---|
-| P6.1 | MUST | Operations: get my ballot, set or clear one pick | 4.2.18, 1.2.6, 1.6.4, 1.2.1 | P4.1, P3.3, D7 | The five outcomes each have a use-case test, no operation takes another player's ID, and a player without a display name is refused with a code of its own (D7) |
+| P6.1 | MUST | Operations: get my ballot, set or clear one pick | 4.2.18, 1.2.6, 1.6.4, 1.2.1 | P4.1, P3.3, D7; [review of P4.3](reviews/p4.3-import-command.md): 2.4 | The five outcomes each have a use-case test, no operation takes another player's ID, and a player without a display name is refused with a code of its own (D7) |
 | P6.2 | MUST | Ballot editing rune module | 4.2.5, 4.2.6, 1.2.8, 6.4.2 | none | With reordered responses, page and server end on the last press; a failed save reverts |
 | P6.3 | MUST | "Make your picks" page | 4.2.1–4.2.4, 4.2.7–4.2.9, 1.2.7, 1.2.9, 6.3.2, 4.8.2.2, 4.8.2.4, 2.3.4, 6.3.1 | P6.1, P6.2, P5.1, P3.5.2, P3.6.1 | A keyboard-only journey completes a ballot, and the picks survive a reload; a sign-in-and-pick journey passes on the test image; the page is registered, and a test finds each category a labeled group whose toggles expose their pressed state and a name such as "Will win: Sean Penn"; a nameless player opening the ballot lands on the name step, and a valid name there opens the ballot |
 | P6.4 | MUST | "Your ballot" review, the empty state, "How it works" | 4.2.10–4.2.13, 4.5.5 | P6.3 | The fixture reads "8 predictions saved · 3 favorites" |

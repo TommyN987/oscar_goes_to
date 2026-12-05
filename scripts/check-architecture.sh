@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Asserts the architecture rules a script can check: the workspace layout, the dependency rules of the
-# hexagonal crates, and the isolation of OpenTelemetry (spec rules 2.1.1, 2.1.2 and 2.7.1).
+# hexagonal crates, the import's absence from HTTP, and the isolation of OpenTelemetry
+# (spec rules 2.1.1, 2.1.2, 3.3.5 and 2.7.1).
 set -euo pipefail
 
 failed=0
@@ -24,6 +25,12 @@ for folder in frontend seasons docs; do
         failed=1
     fi
 done
+
+# The season import is a command of the binary only: no route may reach it (spec rule 3.3.5).
+if grep --recursive --quiet --extended-regexp 'season_import|import_command|import_season|SeasonStore' crates/adapters/src/http; then
+    echo "crates/adapters/src/http names the season import, which only the command line may run (spec rule 3.3.5)."
+    failed=1
+fi
 
 # domain: no IO, async runtime or serialization. It is an allow-list, so a new dependency is a decision.
 # thiserror derives Display and Error for error types; the other five are what its derive macro is built from.

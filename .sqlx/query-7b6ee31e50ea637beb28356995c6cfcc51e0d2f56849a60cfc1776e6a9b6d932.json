@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO films (ceremony, key, title) SELECT $1, * FROM UNNEST($2::text[], $3::text[])\n         ON CONFLICT (ceremony, key) DO UPDATE SET title = EXCLUDED.title",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7b6ee31e50ea637beb28356995c6cfcc51e0d2f56849a60cfc1776e6a9b6d932"
+}

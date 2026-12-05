@@ -1,14 +1,20 @@
 //! The Postgres adapter: the connection pool, the schema migrations, the reachability check, and storage.
 
 mod identity;
+mod season;
 
+use std::error::Error;
 use std::time::Duration;
 
+use application::storage::StorageError;
+use domain::time::UtcInstant;
 use sqlx::PgPool;
 use sqlx::migrate::{MigrateError, Migrator};
 use sqlx::postgres::PgPoolOptions;
+use sqlx::types::time::OffsetDateTime;
 
 use crate::config::DatabaseUrl;
+use crate::telemetry;
 
 /// One Cloud Run instance on Neon's free tier needs no more (spec rule 2.5.4).
 pub const MAX_CONNECTIONS: u32 = 5;
@@ -56,4 +62,25 @@ pub async fn connect(database_url: &DatabaseUrl) -> Result<PgPool, sqlx::Error> 
 #[tracing::instrument(name = "postgres.migrate", skip_all, fields(otel.kind = "client", db.system.name = "postgresql"))]
 pub async fn migrate(database: &PgPool) -> Result<(), MigrateError> {
     MIGRATOR.run(database).await
+}
+
+/// Turns a failure into the port's error. It logs the failure, once, and marks the span of the storage call
+/// as failed, so a trace shows which statement it was. Call it inside that span.
+pub(super) fn storage_error(cause: impl Into<Box<dyn Error + Send + Sync>>) -> StorageError {
+    let error = StorageError::from(cause.into());
+    tracing::error!(error = &error as &dyn Error, "storage failed");
+    telemetry::mark_current_span_failed(&error.to_string());
+    error
+}
+
+/// Postgres keeps microseconds, so every instant the application writes comes back unchanged.
+pub(super) fn timestamp(instant: UtcInstant) -> Result<OffsetDateTime, StorageError> {
+    let nanos = i128::from(instant.millis_since_epoch()) * 1_000_000;
+    OffsetDateTime::from_unix_timestamp_nanos(nanos).map_err(storage_error)
+}
+
+/// The instant a stored timestamp names, to the millisecond, as the application wrote it.
+pub(super) fn instant(stored: OffsetDateTime) -> Result<UtcInstant, StorageError> {
+    let millis = i64::try_from(stored.unix_timestamp_nanos() / 1_000_000).map_err(storage_error)?;
+    Ok(UtcInstant::from_millis_since_epoch(millis))
 }

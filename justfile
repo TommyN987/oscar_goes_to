@@ -69,6 +69,11 @@ dev-backend: up
 dev-frontend:
     cd frontend && pnpm install && pnpm run dev
 
+# Import a season file into the local database, migrated first: a dry run unless `--apply` is given,
+# as in `just import crates/adapters/tests/fixtures/98.toml --apply` (spec rule 4.1.5).
+import file *flags: migrate-local
+    cargo run --quiet --package adapters --bin gold-ballot -- import {{ file }} {{ flags }}
+
 # Run every check CI runs: the fast ones, the release image's probe and the end-to-end suite.
 ci: check smoke-image e2e
 
