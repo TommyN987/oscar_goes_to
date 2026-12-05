@@ -2,18 +2,25 @@
 	import { resolve } from '$app/paths';
 	import Notice, { type NoticeContent } from '#lib/ui/Notice.svelte';
 	import TwoPanel from '#lib/ui/TwoPanel.svelte';
+	import type { Ceremony } from '#lib/ui/ceremony.ts';
 
 	/**
 	 * The sign-in page's two panels. `notice`, if any, sits above the button (spec rule 4.8.10.2);
 	 * `oncontinue` reports a press, after which the button stays disabled until Back restores the page (spec rule 4.8.1.4).
 	 * `blocked` shows the refusal of an account the admin removed instead, whose button reports through `oncontinue`
-	 * too (spec rule 4.8.10.3).
+	 * too (spec rule 4.8.10.3). `ceremony` is the current season the dark panel shows, if any (spec rule 4.8.1.1).
 	 */
 	let {
 		notice,
 		blocked,
+		ceremony,
 		oncontinue
-	}: { notice: NoticeContent | null; blocked: boolean; oncontinue: () => void } = $props();
+	}: {
+		notice: NoticeContent | null;
+		blocked: boolean;
+		ceremony: Ceremony | null;
+		oncontinue: () => void;
+	} = $props();
 
 	/** Set by a press, so a second press finds the button disabled; cleared when Back restores the page. */
 	let opening = $state(false);
@@ -33,7 +40,7 @@
 	}}
 />
 
-<TwoPanel>
+<TwoPanel {ceremony}>
 	{#if blocked}
 		<div class="flex flex-col gap-3">
 			<p class="text-xs font-medium tracking-[0.1em] text-muted uppercase">Sign-in</p>

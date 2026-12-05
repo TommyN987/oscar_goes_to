@@ -1,12 +1,8 @@
 //! The import against Postgres (spec rules 4.1.2, 4.1.3, 4.1.5, 4.1.6, 4.1.7, 1.1.6, 1.1.7 and 1.1.8):
 //! what it writes, what a dry run reports, and what a removal in use needs.
 
-use std::fs;
-use std::path::Path;
-
 use adapters::import_command::report_text;
 use adapters::postgres::PostgresStorage;
-use adapters::season_file::parse_season_file;
 use application::season_import::{ImportError, ImportMode, ImportReport, import_season};
 use domain::results::Results;
 use domain::season::{Category, CategoryKey, Film, NomineeKey, Phase, Season};
@@ -14,22 +10,12 @@ use domain::seed_diff::NomineeUse;
 use domain::time::UtcInstant;
 use sqlx::{AssertSqlSafe, PgPool};
 
+use crate::support::{the_98th, the_99th};
+
 /// 2026-12-05 00:00 UTC: after the 98th's lock, before the 99th's.
 const TODAY: UtcInstant = UtcInstant::from_millis_since_epoch(1_796_428_800_000);
 /// 2027-03-14 23:00 UTC, the 99th's lock.
 const NEXT_MARCH: UtcInstant = UtcInstant::from_millis_since_epoch(1_805_065_200_000);
-
-fn parsed(path: &Path) -> Season {
-    parse_season_file(&fs::read_to_string(path).unwrap()).unwrap()
-}
-
-fn the_98th() -> Season {
-    parsed(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/98.toml"))
-}
-
-fn the_99th() -> Season {
-    parsed(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../seasons/99.toml"))
-}
 
 /// `season` with its films and categories edited, and its lock replaced if `lock` is given.
 fn edited(season: &Season, lock: Option<UtcInstant>, edit: impl FnOnce(&mut Vec<Film>, &mut Vec<Category>)) -> Season {

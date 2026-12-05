@@ -76,7 +76,7 @@ D22 is Tommy's ruling of 2026-11-21, after the review of P3.2. D23 to D25 were a
 | # | Question | Decided in |
 |---|---|---|
 | O1 | How the production import runs without a deploy and without the database URL leaving the secret store (4.1.8, 4.1.9). A Cloud Run job is the first candidate, unverified | P4.5 |
-| O2 | Which date the sign-in panel shows (4.7.4, 4.8.1.1): the lock instant is 15 March for a viewer on CET, and the ceremony is known as 14 March | P4.4 |
+| O2 | Which date the sign-in panel shows (4.7.4, 4.8.1.1): the lock instant is 15 March for a viewer on CET, and the ceremony is known as 14 March. Decided on 2026-12-05: the ceremony's date in Eastern time (P4.4's note) | P4.4 |
 
 ## Work breakdown
 
@@ -203,6 +203,13 @@ Needs P2.5 and P1.2.
     A nominee carries a credit in acting, directing, the screenplays, score, song (its writers) and international feature (its country);
     elsewhere the names are left out, as rule 4.1.1's notes say for the crafts.
 - P4.2 adds a folder check to `scripts/check-architecture.sh`: `frontend/`, `seasons/` and `docs/` at the root, the folders rule 2.1.1 names.
+- P4.4's choices, with Tommy's approval on 2026-12-05:
+  - O2: the sign-in panel shows the ceremony's date as the Academy announces it, in Eastern time ("Sunday, March 14, 2027 / 7 PM ET"),
+    formatted from the lock instant in `America/New_York`; the lock warnings of P5.2 keep the viewer's local time;
+  - the e2e run imports `seasons/99.toml` into its database, through the image's binary; P6.3 decides how its ballot tests get an open season;
+  - the phase reads the results log now, so a season with every category's latest entry naming a winner is Complete before P8.1.
+  - the sign-in page and the name step show their panel without a season when it cannot be read, so sign-in still shows its messages
+    while the server fails.
 - P4.3's choices, with Tommy's approval on 2026-12-05:
   - `gold-ballot import <file>` is a dry run; `--apply` writes, and `--force` (only with `--apply`) deletes what removals in use delete;
   - a removal is in use when any pick names the nominee, or any result entry, past or latest, names it a winner;

@@ -9,10 +9,12 @@ mod error;
 #[cfg(feature = "fake-identity")]
 mod fake_identity;
 mod health;
+mod instant;
 mod json_body;
 mod mutation_guard;
 mod rate_limit;
 mod request_telemetry;
+mod season;
 mod security_headers;
 mod session;
 mod sign_in;
@@ -98,6 +100,7 @@ fn api() -> OpenApiRouter<ApiState> {
         .routes(routes!(health::readiness))
         .routes(routes!(session::who_am_i))
         .routes(routes!(session::sign_out))
+        .routes(routes!(season::get_current_season))
         .routes(routes!(account::set_display_name))
         .routes(routes!(account::delete_my_account))
         .routes(routes!(admin::list_players))

@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT categories.key AS category, nominees.key AS \"winner?\"\n           FROM categories\n           JOIN LATERAL (\n               SELECT id FROM result_entries WHERE result_entries.category_id = categories.id ORDER BY id DESC LIMIT 1\n           ) AS latest ON true\n           LEFT JOIN result_entry_winners AS winners ON winners.entry_id = latest.id\n           LEFT JOIN nominees ON nominees.id = winners.nominee_id\n           WHERE categories.ceremony = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "category",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "categories",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "winner?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nominees",
+            "name": "key"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "dd9f00251fdf1ca4db28651096ffa8644af1a2f1d3237f2b5cb28b8827ec2de5"
+}

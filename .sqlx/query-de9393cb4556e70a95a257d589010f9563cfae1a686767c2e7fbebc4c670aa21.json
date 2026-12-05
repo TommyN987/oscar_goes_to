@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, key, name, leads_with FROM categories WHERE ceremony = $1 ORDER BY position FOR UPDATE",
+  "query": "SELECT id, key, name, leads_with FROM categories WHERE ceremony = $1 ORDER BY position",
   "describe": {
     "columns": [
       {
@@ -60,5 +60,5 @@
       false
     ]
   },
-  "hash": "b1b0cd1440cda06fe6bf98fc6d2b0baf312066141bd437c9475df52b80327a53"
+  "hash": "de9393cb4556e70a95a257d589010f9563cfae1a686767c2e7fbebc4c670aa21"
 }

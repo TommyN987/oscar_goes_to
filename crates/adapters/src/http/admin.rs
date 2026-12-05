@@ -7,14 +7,12 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use domain::player::PlayerId;
-use domain::time::UtcInstant;
 use serde::Serialize;
-use time::OffsetDateTime;
-use time::format_description::well_known::Rfc3339;
 use utoipa::ToSchema;
 
 use super::ApiState;
 use super::error::ApiError;
+use super::instant::rfc_3339;
 use super::json_body::{ApiJson, EmptyObject};
 use super::session::{RequestActor, SignedInActor};
 
@@ -62,18 +60,6 @@ impl TryFrom<BlockedAccount> for AdminBlockedAccount {
             removed_at: rfc_3339(account.removed_at)?,
         })
     }
-}
-
-/// An instant the store gave back, written as RFC 3339; one outside what RFC 3339 can write is the server's fault.
-fn rfc_3339(instant: UtcInstant) -> Result<String, ApiError> {
-    let nanos = i128::from(instant.millis_since_epoch()) * 1_000_000;
-    let formatted = OffsetDateTime::from_unix_timestamp_nanos(nanos)
-        .ok()
-        .and_then(|instant| instant.format(&Rfc3339).ok());
-    formatted.ok_or_else(|| {
-        tracing::error!("a stored instant cannot be written as RFC 3339");
-        ApiError::internal()
-    })
 }
 
 /// List players

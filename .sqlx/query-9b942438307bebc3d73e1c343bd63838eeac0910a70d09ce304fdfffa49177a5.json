@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT categories.key AS category, nominees.key AS nominee,\n                  (SELECT count(*) FROM picks\n                   WHERE picks.category_id = nominees.category_id AND picks.nominee_id = nominees.id) AS \"picks!\",\n                  (SELECT count(*) FROM result_entry_winners AS wins\n                   WHERE wins.category_id = nominees.category_id AND wins.nominee_id = nominees.id) AS \"wins!\"\n           FROM nominees JOIN categories ON categories.id = nominees.category_id\n           WHERE categories.ceremony = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "category",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "categories",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "nominee",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nominees",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "picks!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "wins!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "9b942438307bebc3d73e1c343bd63838eeac0910a70d09ce304fdfffa49177a5"
+}

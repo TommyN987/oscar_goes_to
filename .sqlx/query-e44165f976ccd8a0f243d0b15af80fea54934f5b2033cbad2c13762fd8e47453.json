@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT nominees.category_id, nominees.key, films.key AS film, nominees.credit, nominees.title,\n                  (SELECT count(*) FROM picks\n                   WHERE picks.category_id = nominees.category_id AND picks.nominee_id = nominees.id) AS \"picks!\",\n                  (SELECT count(*) FROM result_entry_winners AS wins\n                   WHERE wins.category_id = nominees.category_id AND wins.nominee_id = nominees.id) AS \"wins!\"\n           FROM nominees\n           JOIN categories ON categories.id = nominees.category_id\n           JOIN films ON films.id = nominees.film_id\n           WHERE categories.ceremony = $1\n           ORDER BY categories.position, nominees.position",
+  "query": "SELECT nominees.category_id, nominees.key, films.key AS film, nominees.credit, nominees.title\n         FROM nominees\n         JOIN categories ON categories.id = nominees.category_id\n         JOIN films ON films.id = nominees.film_id\n         WHERE categories.ceremony = $1\n         ORDER BY categories.position, nominees.position",
   "describe": {
     "columns": [
       {
@@ -57,18 +57,6 @@
             "name": "title"
           }
         }
-      },
-      {
-        "ordinal": 5,
-        "name": "picks!",
-        "type_info": "Int8",
-        "origin": "Expression"
-      },
-      {
-        "ordinal": 6,
-        "name": "wins!",
-        "type_info": "Int8",
-        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -81,10 +69,8 @@
       false,
       false,
       true,
-      true,
-      null,
-      null
+      true
     ]
   },
-  "hash": "2bdfcfbc3477531cd3a6f7ff1ae303859ff0894ce19113dea5efd5576e6a92c0"
+  "hash": "e44165f976ccd8a0f243d0b15af80fea54934f5b2033cbad2c13762fd8e47453"
 }

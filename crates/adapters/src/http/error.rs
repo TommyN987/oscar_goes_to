@@ -50,6 +50,8 @@ pub enum ErrorCode {
     /// Sign-in was fetched as something other than a page, such as an image another site embeds; only a navigation
     /// reaches sign-in, so no site can spend its visitors' sign-in limit.
     NavigationRequired,
+    /// No season is stored yet, so there is no current season.
+    NoSeason,
 }
 
 impl ErrorCode {
@@ -72,6 +74,7 @@ impl ErrorCode {
             Self::PlayerNotFound => StatusCode::NOT_FOUND,
             Self::TooManyRequests => StatusCode::TOO_MANY_REQUESTS,
             Self::NavigationRequired => StatusCode::FORBIDDEN,
+            Self::NoSeason => StatusCode::NOT_FOUND,
         }
     }
 }

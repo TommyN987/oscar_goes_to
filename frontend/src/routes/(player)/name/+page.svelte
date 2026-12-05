@@ -66,6 +66,7 @@
 	{fieldError}
 	{notice}
 	{saving}
+	ceremony={data.season}
 	onsubmit={takeSeat}
 	onsignout={signOutAndLeave}
 />

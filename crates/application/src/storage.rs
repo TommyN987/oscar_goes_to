@@ -1,10 +1,11 @@
 //! The storage ports, one per aggregate.
 
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::future::Future;
 
 use domain::player::{DisplayName, Player, PlayerId, VerifiedIdentity};
-use domain::season::Season;
+use domain::season::{CategoryKey, NomineeKey, Season};
 use domain::seed_diff::Usage;
 use domain::time::UtcInstant;
 
@@ -91,6 +92,21 @@ pub trait SeasonStore: Sync {
         incoming: &Season,
         decide: impl FnOnce(Option<StoredSeason>) -> (SeasonWrite, Outcome) + Send,
     ) -> impl Future<Output = Result<Outcome, StorageError>> + Send;
+
+    /// Reads the season with the highest ceremony number, with its latest results, as one snapshot;
+    /// `None` when no season is stored.
+    fn read_season_with_highest_ceremony(
+        &self,
+    ) -> impl Future<Output = Result<Option<SeasonWithResults>, StorageError>> + Send;
+}
+
+/// A season as stored, with the winners its results name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeasonWithResults {
+    pub season: Season,
+    /// For each category with a result entry, the winners its latest entry names: none once that result
+    /// was cleared, or its winners removed by a forced import (spec rule 4.1.6).
+    pub latest_winners: BTreeMap<CategoryKey, Vec<NomineeKey>>,
 }
 
 /// A season as stored, and what its entries are used by.
