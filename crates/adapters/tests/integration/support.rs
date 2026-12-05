@@ -1,5 +1,6 @@
 //! What more than one test module needs: the router, its answers, a clock the test sets, and the migration files.
 
+use std::fmt::Debug;
 use std::fs;
 use std::sync::{Arc, Mutex};
 
@@ -88,4 +89,13 @@ pub fn migration_file_versions() -> Vec<i64> {
         .collect();
     versions.sort_unstable();
     versions
+}
+
+/// The name of the constraint that refused a statement.
+pub fn violated_constraint<T: Debug>(outcome: Result<T, sqlx::Error>) -> String {
+    let error = outcome.expect_err("the statement must be refused");
+    let Some(constraint) = error.as_database_error().and_then(|error| error.constraint()) else {
+        panic!("the statement must be refused by a constraint, not with: {error}");
+    };
+    constraint.to_owned()
 }
