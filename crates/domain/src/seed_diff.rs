@@ -3,7 +3,7 @@
 //! Entries are matched by key, never by what they read, so a corrected title or credit keeps its picks
 //! (spec rule 4.1.2).
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 use crate::season::{CategoryKey, FilmKey, NomineeKey, Season};
 use crate::time::UtcInstant;
@@ -61,16 +61,96 @@ impl SeasonDiff {
         self.lock_instant.is_none() && self.films.is_empty() && self.categories.is_empty() && self.nominees.is_empty()
     }
 
-    /// The removed nominees among `in_use`, the nominees that picks or results name.
-    /// Removing one deletes those picks or results, so an import refuses it unless forced
-    /// (spec rules 1.1.8 and 4.1.6).
-    pub fn removals_in_use(&self, in_use: &BTreeSet<NomineeRef>) -> Vec<NomineeRef> {
-        self.nominees
-            .removed
-            .iter()
-            .filter(|removed| in_use.contains(removed))
-            .cloned()
-            .collect()
+    /// What removing entries deletes, given what the stored season's entries are used by (spec rule 4.1.6).
+    pub fn deletions(&self, usage: &Usage) -> Deletions {
+        Deletions {
+            nominees: self
+                .nominees
+                .removed
+                .iter()
+                .filter_map(|removed| usage.nominees.get(removed).map(|used| (removed.clone(), *used)))
+                .filter(|(_, used)| used.picks > 0 || used.wins > 0)
+                .collect(),
+            categories: self
+                .categories
+                .removed
+                .iter()
+                .filter_map(|removed| {
+                    usage
+                        .result_entries
+                        .get(removed)
+                        .map(|entries| (removed.clone(), *entries))
+                })
+                .filter(|(_, entries)| *entries > 0)
+                .collect(),
+        }
+    }
+}
+
+/// What a stored nominee is used by: the picks of either kind that name it, and the result entries that name
+/// it a winner, past ones included.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct NomineeUse {
+    pub picks: u64,
+    pub wins: u64,
+}
+
+/// What the stored season's entries are used by. An entry missing from a map is used by nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Usage {
+    pub nominees: BTreeMap<NomineeRef, NomineeUse>,
+    /// Each category's result entries: its recorded results, corrections and clearings (spec rule 1.3.5).
+    pub result_entries: BTreeMap<CategoryKey, u64>,
+}
+
+/// What an import deletes along with the entries it removes (spec rules 1.1.8 and 4.1.6).
+/// Removing a nominee deletes its picks and its wins; removing a category deletes its result entries.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Deletions {
+    /// Each removed nominee in use, in the order the diff removes them.
+    pub nominees: Vec<(NomineeRef, NomineeUse)>,
+    /// Each removed category with result entries, and how many.
+    pub categories: Vec<(CategoryKey, u64)>,
+}
+
+impl Deletions {
+    /// Whether the import deletes nothing in use, so it needs no force.
+    pub fn is_empty(&self) -> bool {
+        self.nominees.is_empty() && self.categories.is_empty()
+    }
+}
+
+/// The difference for a season not stored yet: every entry is added, and nothing else changes.
+pub fn everything_added(incoming: &Season) -> SeasonDiff {
+    SeasonDiff {
+        lock_instant: None,
+        films: only_added(incoming.films().iter().map(|film| film.key.clone()).collect()),
+        categories: only_added(
+            incoming
+                .categories()
+                .iter()
+                .map(|category| category.key.clone())
+                .collect(),
+        ),
+        nominees: only_added(
+            incoming
+                .categories()
+                .iter()
+                .flat_map(|category| {
+                    category
+                        .nominees
+                        .iter()
+                        .map(|nominee| (category.key.clone(), nominee.key.clone()))
+                })
+                .collect(),
+        ),
+    }
+}
+
+fn only_added<Key>(added: Vec<Key>) -> Changes<Key> {
+    Changes {
+        added,
+        ..Changes::default()
     }
 }
 
@@ -342,21 +422,55 @@ mod tests {
     }
 
     #[test]
-    fn rule_4_1_6_only_a_removal_that_picks_or_results_name_needs_force() {
+    fn rule_4_1_6_a_removal_is_in_use_when_picks_or_results_name_it() {
         let stored = season(&[("picture", &["a", "b", "c"]), ("director", &["d"])]);
         let incoming = season(&[("picture", &["c"])]);
-        let in_use = BTreeSet::from([
-            nominee_ref("picture", "a"),
-            nominee_ref("picture", "c"),
-            nominee_ref("director", "d"),
-        ]);
+        let usage = Usage {
+            nominees: BTreeMap::from([
+                (nominee_ref("picture", "a"), NomineeUse { picks: 2, wins: 0 }),
+                (nominee_ref("picture", "c"), NomineeUse { picks: 1, wins: 1 }),
+                (nominee_ref("director", "d"), NomineeUse { picks: 0, wins: 1 }),
+            ]),
+            result_entries: BTreeMap::from([(category_key("picture"), 3), (category_key("director"), 1)]),
+        };
 
-        let difference = diff(&stored, &incoming);
+        let deletions = diff(&stored, &incoming).deletions(&usage);
 
         assert_eq!(
-            difference.removals_in_use(&in_use),
-            [nominee_ref("picture", "a"), nominee_ref("director", "d")]
+            deletions.nominees,
+            [
+                (nominee_ref("picture", "a"), NomineeUse { picks: 2, wins: 0 }),
+                (nominee_ref("director", "d"), NomineeUse { picks: 0, wins: 1 }),
+            ]
         );
-        assert!(difference.removals_in_use(&BTreeSet::new()).is_empty());
+        assert_eq!(deletions.categories, [(category_key("director"), 1)]);
+        assert!(!deletions.is_empty());
+        assert!(diff(&stored, &incoming).deletions(&Usage::default()).is_empty());
+    }
+
+    #[test]
+    fn rule_4_1_5_a_season_not_yet_stored_is_all_additions() {
+        let incoming = season(&[("picture", &["a", "b"]), ("director", &["a"])]);
+
+        let difference = everything_added(&incoming);
+
+        assert_eq!(difference.lock_instant, None);
+        assert_eq!(difference.films.added, [film_key("a"), film_key("b")]);
+        assert_eq!(
+            difference.categories.added,
+            [category_key("picture"), category_key("director")]
+        );
+        assert_eq!(
+            difference.nominees.added,
+            [
+                nominee_ref("picture", "a"),
+                nominee_ref("picture", "b"),
+                nominee_ref("director", "a")
+            ]
+        );
+        assert!(difference.films.changed.is_empty() && difference.films.removed.is_empty());
+        assert!(difference.categories.changed.is_empty() && difference.categories.removed.is_empty());
+        assert!(difference.nominees.changed.is_empty() && difference.nominees.removed.is_empty());
+        assert!(!difference.categories.reordered && !difference.nominees.reordered);
     }
 }

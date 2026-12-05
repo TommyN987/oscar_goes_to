@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO nominees (category_id, key, position, film_id, credit, title)\n         SELECT categories.id, incoming.key, incoming.position, films.id, incoming.credit, incoming.title\n         FROM UNNEST($2::text[], $3::text[], $4::integer[], $5::text[], $6::text[], $7::text[])\n              AS incoming (category, key, position, film, credit, title)\n         JOIN categories ON categories.ceremony = $1 AND categories.key = incoming.category\n         JOIN films ON films.ceremony = $1 AND films.key = incoming.film\n         ON CONFLICT (category_id, key) DO UPDATE SET position = EXCLUDED.position, film_id = EXCLUDED.film_id,\n             credit = EXCLUDED.credit, title = EXCLUDED.title",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "TextArray",
+        "TextArray",
+        "Int4Array",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9a326c4c01b878a2590bc6dae1b2e77852d5b4586fb9d764074e33d2a8a7e625"
+}

@@ -8,6 +8,7 @@ pub mod actor;
 pub mod admin;
 pub mod admin_emails;
 pub mod clock;
+pub mod season_import;
 pub mod session;
 pub mod session_token;
 pub mod storage;

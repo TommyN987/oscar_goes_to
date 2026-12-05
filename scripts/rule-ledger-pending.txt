@@ -2,9 +2,6 @@
 # scripts/check-rule-ledger.sh fails when a rule here gains a test, so a line is deleted in the same change
 # as the test arrives. The file is empty at M2.
 1.1.4 P4.4
-1.1.6 P4.3
-1.1.7 P4.3
-1.1.8 P4.3
 1.2.1 P6.1
 1.2.6 P6.1
 1.2.7 P6.3

@@ -131,6 +131,16 @@ pub enum ConfigError {
     FakeIdentityInProduction,
 }
 
+impl DatabaseUrl {
+    /// Reads `DATABASE_URL` alone, for a command that needs the database and nothing else of the server's.
+    pub fn from_env() -> Result<Self, ConfigError> {
+        std::env::var(DATABASE_URL)
+            .ok()
+            .map(Self)
+            .ok_or(ConfigError::Missing { variable: DATABASE_URL })
+    }
+}
+
 impl ServerConfig {
     /// Reads the configuration from the process environment.
     pub fn from_env() -> Result<Self, ConfigError> {

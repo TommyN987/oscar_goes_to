@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT nominees.id FROM nominees JOIN categories ON categories.id = nominees.category_id\n         WHERE categories.ceremony = $1 FOR UPDATE OF nominees",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "nominees",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f954f9e5ac46c2a9225147919971a8009eb09ce80c648e901de668bb070d68b2"
+}

@@ -1,4 +1,4 @@
-//! The `gold-ballot` binary: serves the app, or prints its OpenAPI document.
+//! The `gold-ballot` binary: serves the app, imports a season file, or prints its OpenAPI document.
 
 use std::error::Error;
 use std::net::{Ipv4Addr, SocketAddr};
@@ -7,21 +7,24 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use adapters::clock::SystemClock;
-use adapters::config::ServerConfig;
+use adapters::config::{DatabaseUrl, ServerConfig};
 use adapters::google::{GoogleEndpoints, GoogleSignIn};
 use adapters::http::{self, ApiState, Spa};
+use adapters::import_command::{ImportCommand, read_season, report_text};
 use adapters::postgres::{self, PostgresStorage};
 use adapters::telemetry::Telemetry;
+use application::season_import::{ImportError, import_season};
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 use tokio::signal::unix::{SignalKind, signal};
 
-const USAGE: &str = "usage: gold-ballot [serve | openapi]";
+const USAGE: &str = "usage: gold-ballot [serve | import <season file> [--apply [--force]] | openapi]";
 
 fn main() -> ExitCode {
     let command = std::env::args().nth(1);
     let outcome = match command.as_deref() {
         None | Some("serve") => serve(),
+        Some("import") => import(std::env::args().skip(2)),
         Some("openapi") => print_openapi(),
         Some(unknown) => Err(format!("unknown command `{unknown}`\n{USAGE}").into()),
     };
@@ -32,6 +35,30 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Imports a season file (spec rules 4.1.3 to 4.1.6). The file is read and checked before the database is reached,
+/// and the import neither migrates nor starts telemetry, so a dry run writes nothing anywhere.
+fn import(arguments: impl IntoIterator<Item = String>) -> Result<(), Box<dyn Error>> {
+    let command = ImportCommand::parse(arguments)?;
+    let season = read_season(&command.file)?;
+    let database_url = DatabaseUrl::from_env()?;
+    Runtime::new()?.block_on(async {
+        let database = postgres::connect(&database_url)
+            .await
+            .map_err(|error| format!("cannot connect to the database: {error}"))?;
+        match import_season(&season, command.mode, &PostgresStorage::new(database)).await {
+            Ok(report) => {
+                print!("{}", report_text(&season, &report, command.mode));
+                Ok(())
+            }
+            Err(ImportError::NeedsForce(report)) => {
+                print!("{}", report_text(&season, &report, command.mode));
+                Err("refused: the removals above delete picks or results".into())
+            }
+            Err(ImportError::Storage(error)) => Err(format!("the import failed: {error}").into()),
+        }
+    })
 }
 
 /// Runs the server until SIGTERM or SIGINT, then exports the telemetry still in memory (spec rule 2.4.4).

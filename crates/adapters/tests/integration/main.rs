@@ -18,12 +18,14 @@ mod fake_sign_in;
 mod game_schema;
 mod google_sign_in;
 mod http;
+mod import_command;
 mod openapi_walk;
 mod process;
 mod rate_limits;
 mod request_guards;
 mod schema;
 mod season_file;
+mod season_import;
 #[cfg(feature = "fake-identity")]
 mod session_api;
 mod sessions;

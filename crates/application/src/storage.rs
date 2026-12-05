@@ -4,6 +4,8 @@ use std::error::Error;
 use std::future::Future;
 
 use domain::player::{DisplayName, Player, PlayerId, VerifiedIdentity};
+use domain::season::Season;
+use domain::seed_diff::Usage;
 use domain::time::UtcInstant;
 
 use crate::session_token::SessionTokenHash;
@@ -70,6 +72,39 @@ pub struct ListedPlayer {
 pub trait BlockedAccountStore: Sync {
     /// Every blocked account, the most recently removed first.
     fn list_blocked_accounts(&self) -> impl Future<Output = Result<Vec<BlockedAccount>, StorageError>> + Send;
+}
+
+/// The seasons, written only by the import (spec rule 4.1.3).
+pub trait SeasonStore: Sync {
+    /// In one transaction: reads the season stored under `incoming`'s ceremony number, with what its entries are
+    /// used by, and hands it to `decide`, `None` when no such season is stored. When `decide` answers
+    /// `WriteSeason`, writes `incoming` over the stored season and commits; otherwise writes nothing.
+    /// Returns what `decide` returned.
+    ///
+    /// Entries are matched by key: a stored entry whose key `incoming` lacks is deleted, with whatever names it.
+    /// Until the transaction ends, no pick or result can be added to a stored nominee or category, so what
+    /// `decide` saw used is what the write deletes; and imports of one ceremony take turns.
+    /// A pick write reads the lock instant with its own lock on the season's row, so it never commits
+    /// against a lock instant an import has moved (finding 2.4 of the P4.3 review, P6.1).
+    fn import_season<Outcome: Send>(
+        &self,
+        incoming: &Season,
+        decide: impl FnOnce(Option<StoredSeason>) -> (SeasonWrite, Outcome) + Send,
+    ) -> impl Future<Output = Result<Outcome, StorageError>> + Send;
+}
+
+/// A season as stored, and what its entries are used by.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredSeason {
+    pub season: Season,
+    pub usage: Usage,
+}
+
+/// Whether an import writes the incoming season.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SeasonWrite {
+    WriteSeason,
+    WriteNothing,
 }
 
 /// A blocked account as the admin's list shows it (spec rule 4.8.8.4).

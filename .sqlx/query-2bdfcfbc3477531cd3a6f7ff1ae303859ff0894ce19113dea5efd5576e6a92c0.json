@@ -1,0 +1,90 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT nominees.category_id, nominees.key, films.key AS film, nominees.credit, nominees.title,\n                  (SELECT count(*) FROM picks\n                   WHERE picks.category_id = nominees.category_id AND picks.nominee_id = nominees.id) AS \"picks!\",\n                  (SELECT count(*) FROM result_entry_winners AS wins\n                   WHERE wins.category_id = nominees.category_id AND wins.nominee_id = nominees.id) AS \"wins!\"\n           FROM nominees\n           JOIN categories ON categories.id = nominees.category_id\n           JOIN films ON films.id = nominees.film_id\n           WHERE categories.ceremony = $1\n           ORDER BY categories.position, nominees.position",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "category_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "nominees",
+            "name": "category_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nominees",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "film",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "credit",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nominees",
+            "name": "credit"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nominees",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "picks!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "wins!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "2bdfcfbc3477531cd3a6f7ff1ae303859ff0894ce19113dea5efd5576e6a92c0"
+}

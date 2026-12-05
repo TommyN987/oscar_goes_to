@@ -34,6 +34,9 @@ paths:
 - Wire types belong to `adapters`. The domain carries no serialization or OpenAPI annotations.
 - A season file is read by `season_file.rs` into `Season::new`, which decides what a valid season is; the file's own types are private to that module.
   Every file in `seasons/` is parsed by a test. The fixture season, the real 98th, is `tests/fixtures/98.toml`; it is never put in `seasons/`.
+- The season import is a command of the binary, `import_command.rs`, and the use case `application/src/season_import.rs`.
+  No route reaches it (spec rule 3.3.5); `scripts/check-architecture.sh` fails if `http/` names it.
+  `SeasonStore::import_season` hands the stored season to the use case's decision inside its transaction, so what is checked is what is written.
 - Scores are derived on every read and never stored.
 
 ## Errors

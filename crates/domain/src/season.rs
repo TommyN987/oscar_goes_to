@@ -223,6 +223,8 @@ impl Season {
         if !without_nominees.is_empty() && without_nominees.len() < categories.len() {
             return Err(SeasonError::NomineesInSomeCategoriesOnly { without_nominees });
         }
+        let mut films = films;
+        films.sort_by(|one, other| one.key.cmp(&other.key));
         Ok(Self {
             ceremony_number,
             lock_instant,
@@ -239,7 +241,7 @@ impl Season {
         self.lock_instant
     }
 
-    /// The films in seed order.
+    /// The films in key order: their order carries no meaning, so two seasons listing the same films are equal.
     pub fn films(&self) -> &[Film] {
         &self.films
     }
@@ -319,6 +321,17 @@ mod tests {
             lead,
             nominees,
         }
+    }
+
+    /// The order of films carries no meaning, so a season keeps them in key order: two seasons with the same
+    /// films are equal however their files list them.
+    #[test]
+    fn a_season_keeps_its_films_in_key_order() {
+        let categories = vec![category("picture", &["b", "c", "a"])];
+
+        let season = Season::new(99, LOCK, vec![film("c"), film("a"), film("b")], categories).unwrap();
+
+        assert_eq!(season.films(), [film("a"), film("b"), film("c")]);
     }
 
     /// The part of spec rule 1.1.1 that needs no seed file; the adapters' `rule_1_1_1_the_99th_seed_loads_with_24_categories` closes it.

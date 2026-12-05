@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT categories.key, count(result_entries.id) AS \"entries!\"\n           FROM categories LEFT JOIN result_entries ON result_entries.category_id = categories.id\n           WHERE categories.ceremony = $1\n           GROUP BY categories.key",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "categories",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "entries!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "1c0be034a8221265ab81383f38af88f3576a4b1712dda3d7fda99cffb9356fbc"
+}
