@@ -192,6 +192,17 @@ Needs P2.5 and P1.2.
   - results are a log of whole results: each entry holds a category's winners, none when cleared, and the latest entry is the result;
   - a pick is one row, with its kind; clearing a pick deletes its row;
   - `seasons.nominations_on` lands with the schema, for P5.3 (rule 4.1.11) to show.
+- **4.1.4** and **4.1.7** left P4.2 for P4.3 under D22 before it was built, with Tommy's approval on 2026-12-05:
+  "exits non-zero" and "that season imports" need the import command. P4.2 proves the named errors and the 99th reading as Upcoming.
+- P4.2's choices, with Tommy's approval on 2026-12-05:
+  - category names are the Academy's own, as the 98th's page on oscars.org writes them: "Actor in a Leading Role", "Music (Original Song)";
+  - Directing and the four acting categories lead with who is credited; the other 19 lead with the film;
+  - the fixture season is the real 98th, from its oscars.org page and the Wikipedia article (revision 1387984708), which agree.
+    Titles and names keep their own spelling ("One Battle After Another", "Ludwig Göransson"), which the Academy's page flattens.
+    It lives with the tests, not in `seasons/`, so it is never a production season.
+    A nominee carries a credit in acting, directing, the screenplays, score, song (its writers) and international feature (its country);
+    elsewhere the names are left out, as rule 4.1.1's notes say for the crafts.
+- P4.2 adds a folder check to `scripts/check-architecture.sh`: `frontend/`, `seasons/` and `docs/` at the root, the folders rule 2.1.1 names.
 - P3.8's removal deletes the player and blocks the account in one storage method, in one transaction, with Tommy's approval on 2026-12-04.
 - P3.8's "Use a different Google account" starts sign-in with Google's account chooser; a signed-in non-admin who opens the admin page goes home.
   Both with Tommy's approval on 2026-12-04.
@@ -224,14 +235,15 @@ Needs P3.1, P2.2 and P2.6.
 | # | Level | Item | Rules | Needs | Done when |
 |---|---|---|---|---|---|
 | P4.1 | MUST | Game schema: seasons, films, categories, nominees, picks, result entries | 4.1.10, 1.4.2 | P3.1 | Direct SQL inserts breaking 1.2.1 or 1.2.2 are rejected, and no column stores a score |
-| P4.2 | MUST | Seed format, `seasons/99.toml` without nominees, a fixture season | 4.1.1, 4.1.4, 4.1.7, 2.1.1, 1.1.1 | P2.2 | The 99th parses with 24 categories, and a malformed file fails naming the line |
-| P4.3 | MUST | Import command: dry run, apply, force | 4.1.2, 4.1.3, 4.1.5, 4.1.6, 1.1.6, 1.1.7, 1.1.8, 3.3.5 | P4.1, P4.2, P2.6; [review of P4.1](reviews/p4.1-game-schema.md): 2.3 | A failed import changes nothing; a corrected title or credit keeps its picks; a removal with picks fails without the force flag |
+| P4.2 | MUST | Seed format, `seasons/99.toml` without nominees, a fixture season | 4.1.1, 2.1.1, 1.1.1 | P2.2 | The 99th parses with 24 categories, and a malformed file fails naming the line |
+| P4.3 | MUST | Import command: dry run, apply, force | 4.1.2, 4.1.3, 4.1.5, 4.1.6, 1.1.6, 1.1.7, 1.1.8, 3.3.5, 4.1.4, 4.1.7 | P4.1, P4.2, P2.6; [review of P4.1](reviews/p4.1-game-schema.md): 2.3 | A failed import changes nothing; a corrected title or credit keeps its picks; a removal with picks fails without the force flag; each violation of 4.1.4 exits non-zero with a named error; the 99th, without nominees, imports and is Upcoming |
 | P4.4 | MUST | Operation: get the current season | 1.1.4, 4.1.12, 1.6.5, 4.8.1.1 | P4.1, P3.2, P3.5.1, O2 | With two seasons seeded, the higher is returned with its derived phase, and a test fixes the two lines of each kind of row; seeding the 99th shows "99" and the 2027 date on the sign-in page |
 | P4.5 | MUST | Production import workflow | 4.1.8, 4.1.9 | P4.3, O1; Tommy runs the bootstrap script | The 99th reaches production by dry run then apply, with no new service revision |
 
 ### P5 App shell
 
 Needs P3.5.2 and P4.4. P5.1 also needs [the review of P3.11](reviews/p3.11-privacy-note.md): 1.1, 2.3.
+P5.3 also needs [the review of P4.2](reviews/p4.2-seed-format.md): 2.5, the season file's `nominations_on`, which the file refuses until P5.3 adds it.
 
 | # | Level | Item | Rules | Done when |
 |---|---|---|---|---|

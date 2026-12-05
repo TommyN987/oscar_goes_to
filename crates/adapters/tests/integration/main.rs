@@ -23,6 +23,7 @@ mod process;
 mod rate_limits;
 mod request_guards;
 mod schema;
+mod season_file;
 #[cfg(feature = "fake-identity")]
 mod session_api;
 mod sessions;

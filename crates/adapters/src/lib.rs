@@ -5,4 +5,5 @@ pub mod config;
 pub mod google;
 pub mod http;
 pub mod postgres;
+pub mod season_file;
 pub mod telemetry;

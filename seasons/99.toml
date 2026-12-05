@@ -1,0 +1,125 @@
+# The 99th Academy Awards (spec rule 1.1.1). The nominations are announced on 21 January 2027;
+# until then the season lists its categories alone, and its phase is Upcoming (spec rule 4.1.7).
+
+ceremony = 99
+lock = 2027-03-14T19:00:00-04:00    # the ceremony's published start: 7 p.m. Eastern, which is EDT that day
+
+[[categories]]
+key = "best-picture"
+name = "Best Picture"
+leads_with = "film"
+
+[[categories]]
+key = "directing"
+name = "Directing"
+leads_with = "credited"
+
+[[categories]]
+key = "actor-leading"
+name = "Actor in a Leading Role"
+leads_with = "credited"
+
+[[categories]]
+key = "actress-leading"
+name = "Actress in a Leading Role"
+leads_with = "credited"
+
+[[categories]]
+key = "actor-supporting"
+name = "Actor in a Supporting Role"
+leads_with = "credited"
+
+[[categories]]
+key = "actress-supporting"
+name = "Actress in a Supporting Role"
+leads_with = "credited"
+
+[[categories]]
+key = "original-screenplay"
+name = "Writing (Original Screenplay)"
+leads_with = "film"
+
+[[categories]]
+key = "adapted-screenplay"
+name = "Writing (Adapted Screenplay)"
+leads_with = "film"
+
+[[categories]]
+key = "casting"
+name = "Casting"
+leads_with = "film"
+
+[[categories]]
+key = "cinematography"
+name = "Cinematography"
+leads_with = "film"
+
+[[categories]]
+key = "costume-design"
+name = "Costume Design"
+leads_with = "film"
+
+[[categories]]
+key = "film-editing"
+name = "Film Editing"
+leads_with = "film"
+
+[[categories]]
+key = "makeup-hairstyling"
+name = "Makeup and Hairstyling"
+leads_with = "film"
+
+[[categories]]
+key = "production-design"
+name = "Production Design"
+leads_with = "film"
+
+[[categories]]
+key = "original-score"
+name = "Music (Original Score)"
+leads_with = "film"
+
+[[categories]]
+key = "original-song"
+name = "Music (Original Song)"
+leads_with = "film"
+
+[[categories]]
+key = "sound"
+name = "Sound"
+leads_with = "film"
+
+[[categories]]
+key = "visual-effects"
+name = "Visual Effects"
+leads_with = "film"
+
+[[categories]]
+key = "animated-feature"
+name = "Animated Feature Film"
+leads_with = "film"
+
+[[categories]]
+key = "international-feature"
+name = "International Feature Film"
+leads_with = "film"
+
+[[categories]]
+key = "documentary-feature"
+name = "Documentary Feature Film"
+leads_with = "film"
+
+[[categories]]
+key = "animated-short"
+name = "Animated Short Film"
+leads_with = "film"
+
+[[categories]]
+key = "live-action-short"
+name = "Live Action Short Film"
+leads_with = "film"
+
+[[categories]]
+key = "documentary-short"
+name = "Documentary Short Film"
+leads_with = "film"
