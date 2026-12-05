@@ -97,8 +97,9 @@ A merge to `main` deploys to Cloud Run. [docs/deploy.md](docs/deploy.md) covers 
 |---|---|
 | `crates/domain` | The game's rules as types and pure functions |
 | `crates/application` | Use cases and their ports |
-| `crates/adapters` | HTTP, Postgres and its migrations, telemetry, configuration, and the `gold-ballot` binary |
+| `crates/adapters` | HTTP, Postgres and its migrations, the season file reader, telemetry, configuration, and the `gold-ballot` binary |
 | `frontend` | The SvelteKit single-page app |
+| `seasons` | One TOML file per ceremony, named for its number, which the adapters read as a season |
 | `openapi.json` | The API contract, generated from the handlers |
 | `docs` | Frame, research, design and specification |
 | `design` | The static prototype the Figma frames were captured from, and the scripts that set up the Figma file |

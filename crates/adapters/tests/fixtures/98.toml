@@ -1,0 +1,884 @@
+# The 98th Academy Awards, held on 15 March 2026: a real season with every nominee, for tests.
+# The nominees are as the Academy announced them on 22 January 2026, from its page of the ceremony
+# (oscars.org/oscars/ceremonies/2026) and Wikipedia's article (revision 1387984708), which agree.
+# Titles and names keep their own spelling, such as "One Battle After Another" and "Ludwig Göransson".
+# A credit is left out where a guesser would not know the names (spec rule 4.1.1's notes).
+# This file is not a production season: it lives with the tests, never in seasons/.
+
+ceremony = 98
+lock = 2026-03-15T19:00:00-04:00    # the ceremony's start: 7 p.m. Eastern, EDT that day, which is 23:00 UTC
+
+[[films]]
+key = "a-friend-of-dorothy"
+title = "A Friend of Dorothy"
+
+[[films]]
+key = "all-the-empty-rooms"
+title = "All the Empty Rooms"
+
+[[films]]
+key = "arco"
+title = "Arco"
+
+[[films]]
+key = "armed-only-with-a-camera"
+title = "Armed Only with a Camera: The Life and Death of Brent Renaud"
+
+[[films]]
+key = "avatar-fire-and-ash"
+title = "Avatar: Fire and Ash"
+
+[[films]]
+key = "blue-moon"
+title = "Blue Moon"
+
+[[films]]
+key = "bugonia"
+title = "Bugonia"
+
+[[films]]
+key = "butchers-stain"
+title = "Butcher's Stain"
+
+[[films]]
+key = "butterfly"
+title = "Butterfly"
+
+[[films]]
+key = "children-no-more"
+title = "Children No More: \"Were and Are Gone\""
+
+[[films]]
+key = "come-see-me-in-the-good-light"
+title = "Come See Me in the Good Light"
+
+[[films]]
+key = "cutting-through-rocks"
+title = "Cutting Through Rocks"
+
+[[films]]
+key = "diane-warren-relentless"
+title = "Diane Warren: Relentless"
+
+[[films]]
+key = "elio"
+title = "Elio"
+
+[[films]]
+key = "f1"
+title = "F1"
+
+[[films]]
+key = "forevergreen"
+title = "Forevergreen"
+
+[[films]]
+key = "frankenstein"
+title = "Frankenstein"
+
+[[films]]
+key = "hamnet"
+title = "Hamnet"
+
+[[films]]
+key = "if-i-had-legs-id-kick-you"
+title = "If I Had Legs I'd Kick You"
+
+[[films]]
+key = "it-was-just-an-accident"
+title = "It Was Just an Accident"
+
+[[films]]
+key = "jane-austens-period-drama"
+title = "Jane Austen's Period Drama"
+
+[[films]]
+key = "jurassic-world-rebirth"
+title = "Jurassic World Rebirth"
+
+[[films]]
+key = "kokuho"
+title = "Kokuho"
+
+[[films]]
+key = "kpop-demon-hunters"
+title = "KPop Demon Hunters"
+
+[[films]]
+key = "little-amelie"
+title = "Little Amélie or the Character of Rain"
+
+[[films]]
+key = "marty-supreme"
+title = "Marty Supreme"
+
+[[films]]
+key = "mr-nobody-against-putin"
+title = "Mr Nobody Against Putin"
+
+[[films]]
+key = "one-battle-after-another"
+title = "One Battle After Another"
+
+[[films]]
+key = "perfectly-a-strangeness"
+title = "Perfectly a Strangeness"
+
+[[films]]
+key = "retirement-plan"
+title = "Retirement Plan"
+
+[[films]]
+key = "sentimental-value"
+title = "Sentimental Value"
+
+[[films]]
+key = "sinners"
+title = "Sinners"
+
+[[films]]
+key = "sirat"
+title = "Sirāt"
+
+[[films]]
+key = "song-sung-blue"
+title = "Song Sung Blue"
+
+[[films]]
+key = "the-alabama-solution"
+title = "The Alabama Solution"
+
+[[films]]
+key = "the-devil-is-busy"
+title = "The Devil Is Busy"
+
+[[films]]
+key = "the-girl-who-cried-pearls"
+title = "The Girl Who Cried Pearls"
+
+[[films]]
+key = "the-lost-bus"
+title = "The Lost Bus"
+
+[[films]]
+key = "the-perfect-neighbor"
+title = "The Perfect Neighbor"
+
+[[films]]
+key = "the-secret-agent"
+title = "The Secret Agent"
+
+[[films]]
+key = "the-singers"
+title = "The Singers"
+
+[[films]]
+key = "the-smashing-machine"
+title = "The Smashing Machine"
+
+[[films]]
+key = "the-three-sisters"
+title = "The Three Sisters"
+
+[[films]]
+key = "the-ugly-stepsister"
+title = "The Ugly Stepsister"
+
+[[films]]
+key = "the-voice-of-hind-rajab"
+title = "The Voice of Hind Rajab"
+
+[[films]]
+key = "train-dreams"
+title = "Train Dreams"
+
+[[films]]
+key = "two-people-exchanging-saliva"
+title = "Two People Exchanging Saliva"
+
+[[films]]
+key = "viva-verdi"
+title = "Viva Verdi!"
+
+[[films]]
+key = "weapons"
+title = "Weapons"
+
+[[films]]
+key = "zootopia-2"
+title = "Zootopia 2"
+
+[[categories]]
+key = "best-picture"
+name = "Best Picture"
+leads_with = "film"
+
+[[categories.nominees]]
+key = "bugonia"
+film = "bugonia"
+
+[[categories.nominees]]
+key = "f1"
+film = "f1"
+
+[[categories.nominees]]
+key = "frankenstein"
+film = "frankenstein"
+
+[[categories.nominees]]
+key = "hamnet"
+film = "hamnet"
+
+[[categories.nominees]]
+key = "marty-supreme"
+film = "marty-supreme"
+
+[[categories.nominees]]
+key = "one-battle-after-another"
+film = "one-battle-after-another"
+
+[[categories.nominees]]
+key = "the-secret-agent"
+film = "the-secret-agent"
+
+[[categories.nominees]]
+key = "sentimental-value"
+film = "sentimental-value"
+
+[[categories.nominees]]
+key = "sinners"
+film = "sinners"
+
+[[categories.nominees]]
+key = "train-dreams"
+film = "train-dreams"
+
+[[categories]]
+key = "directing"
+name = "Directing"
+leads_with = "credited"
+
+[[categories.nominees]]
+key = "chloe-zhao"
+film = "hamnet"
+credited = "Chloé Zhao"
+
+[[categories.nominees]]
+key = "josh-safdie"
+film = "marty-supreme"
+credited = "Josh Safdie"
+
+[[categories.nominees]]
+key = "paul-thomas-anderson"
+film = "one-battle-after-another"
+credited = "Paul Thomas Anderson"
+
+[[categories.nominees]]
+key = "joachim-trier"
+film = "sentimental-value"
+credited = "Joachim Trier"
+
+[[categories.nominees]]
+key = "ryan-coogler"
+film = "sinners"
+credited = "Ryan Coogler"
+
+[[categories]]
+key = "actor-leading"
+name = "Actor in a Leading Role"
+leads_with = "credited"
+
+[[categories.nominees]]
+key = "timothee-chalamet"
+film = "marty-supreme"
+credited = "Timothée Chalamet"
+
+[[categories.nominees]]
+key = "leonardo-dicaprio"
+film = "one-battle-after-another"
+credited = "Leonardo DiCaprio"
+
+[[categories.nominees]]
+key = "ethan-hawke"
+film = "blue-moon"
+credited = "Ethan Hawke"
+
+[[categories.nominees]]
+key = "michael-b-jordan"
+film = "sinners"
+credited = "Michael B. Jordan"
+
+[[categories.nominees]]
+key = "wagner-moura"
+film = "the-secret-agent"
+credited = "Wagner Moura"
+
+[[categories]]
+key = "actress-leading"
+name = "Actress in a Leading Role"
+leads_with = "credited"
+
+[[categories.nominees]]
+key = "jessie-buckley"
+film = "hamnet"
+credited = "Jessie Buckley"
+
+[[categories.nominees]]
+key = "rose-byrne"
+film = "if-i-had-legs-id-kick-you"
+credited = "Rose Byrne"
+
+[[categories.nominees]]
+key = "kate-hudson"
+film = "song-sung-blue"
+credited = "Kate Hudson"
+
+[[categories.nominees]]
+key = "renate-reinsve"
+film = "sentimental-value"
+credited = "Renate Reinsve"
+
+[[categories.nominees]]
+key = "emma-stone"
+film = "bugonia"
+credited = "Emma Stone"
+
+[[categories]]
+key = "actor-supporting"
+name = "Actor in a Supporting Role"
+leads_with = "credited"
+
+[[categories.nominees]]
+key = "benicio-del-toro"
+film = "one-battle-after-another"
+credited = "Benicio del Toro"
+
+[[categories.nominees]]
+key = "jacob-elordi"
+film = "frankenstein"
+credited = "Jacob Elordi"
+
+[[categories.nominees]]
+key = "delroy-lindo"
+film = "sinners"
+credited = "Delroy Lindo"
+
+[[categories.nominees]]
+key = "sean-penn"
+film = "one-battle-after-another"
+credited = "Sean Penn"
+
+[[categories.nominees]]
+key = "stellan-skarsgard"
+film = "sentimental-value"
+credited = "Stellan Skarsgård"
+
+[[categories]]
+key = "actress-supporting"
+name = "Actress in a Supporting Role"
+leads_with = "credited"
+
+[[categories.nominees]]
+key = "elle-fanning"
+film = "sentimental-value"
+credited = "Elle Fanning"
+
+[[categories.nominees]]
+key = "inga-ibsdotter-lilleaas"
+film = "sentimental-value"
+credited = "Inga Ibsdotter Lilleaas"
+
+[[categories.nominees]]
+key = "amy-madigan"
+film = "weapons"
+credited = "Amy Madigan"
+
+[[categories.nominees]]
+key = "wunmi-mosaku"
+film = "sinners"
+credited = "Wunmi Mosaku"
+
+[[categories.nominees]]
+key = "teyana-taylor"
+film = "one-battle-after-another"
+credited = "Teyana Taylor"
+
+[[categories]]
+key = "original-screenplay"
+name = "Writing (Original Screenplay)"
+leads_with = "film"
+
+[[categories.nominees]]
+key = "blue-moon"
+film = "blue-moon"
+credited = "Robert Kaplow"
+
+[[categories.nominees]]
+key = "it-was-just-an-accident"
+film = "it-was-just-an-accident"
+credited = "Jafar Panahi"
+
+[[categories.nominees]]
+key = "marty-supreme"
+film = "marty-supreme"
+credited = "Ronald Bronstein and Josh Safdie"
+
+[[categories.nominees]]
+key = "sentimental-value"
+film = "sentimental-value"
+credited = "Eskil Vogt and Joachim Trier"
+
+[[categories.nominees]]
+key = "sinners"
+film = "sinners"
+credited = "Ryan Coogler"
+
+[[categories]]
+key = "adapted-screenplay"
+name = "Writing (Adapted Screenplay)"
+leads_with = "film"
+
+[[categories.nominees]]
+key = "bugonia"
+film = "bugonia"
+credited = "Will Tracy"
+
+[[categories.nominees]]
+key = "frankenstein"
+film = "frankenstein"
+credited = "Guillermo del Toro"
+
+[[categories.nominees]]
+key = "hamnet"
+film = "hamnet"
+credited = "Chloé Zhao and Maggie O'Farrell"
+
+[[categories.nominees]]
+key = "one-battle-after-another"
+film = "one-battle-after-another"
+credited = "Paul Thomas Anderson"
+
+[[categories.nominees]]
+key = "train-dreams"
+film = "train-dreams"
+credited = "Clint Bentley and Greg Kwedar"
+
+[[categories]]
+key = "casting"
+name = "Casting"
+leads_with = "film"
+
+[[categories.nominees]]
+key = "hamnet"
+film = "hamnet"
+
+[[categories.nominees]]
+key = "marty-supreme"
+film = "marty-supreme"
+
+[[categories.nominees]]
+key = "one-battle-after-another"
+film = "one-battle-after-another"
+
+[[categories.nominees]]
+key = "the-secret-agent"
+film = "the-secret-agent"
+
+[[categories.nominees]]
+key = "sinners"
+film = "sinners"
+
+[[categories]]
+key = "cinematography"
+name = "Cinematography"
+leads_with = "film"
+
+[[categories.nominees]]
+key = "frankenstein"
+film = "frankenstein"
+
+[[categories.nominees]]
+key = "marty-supreme"
+film = "marty-supreme"
+
+[[categories.nominees]]
+key = "one-battle-after-another"
+film = "one-battle-after-another"
+
+[[categories.nominees]]
+key = "sinners"
+film = "sinners"
+
+[[categories.nominees]]
+key = "train-dreams"
+film = "train-dreams"
+
+[[categories]]
+key = "costume-design"
+name = "Costume Design"
+leads_with = "film"
+
+[[categories.nominees]]
+key = "avatar-fire-and-ash"
+film = "avatar-fire-and-ash"
+
+[[categories.nominees]]
+key = "frankenstein"
+film = "frankenstein"
+
+[[categories.nominees]]
+key = "hamnet"
+film = "hamnet"
+
+[[categories.nominees]]
+key = "marty-supreme"
+film = "marty-supreme"
+
+[[categories.nominees]]
+key = "sinners"
+film = "sinners"
+
+[[categories]]
+key = "film-editing"
+name = "Film Editing"
+leads_with = "film"
+
+[[categories.nominees]]
+key = "f1"
+film = "f1"
+
+[[categories.nominees]]
+key = "marty-supreme"
+film = "marty-supreme"
+
+[[categories.nominees]]
+key = "one-battle-after-another"
+film = "one-battle-after-another"
+
+[[categories.nominees]]
+key = "sentimental-value"
+film = "sentimental-value"
+
+[[categories.nominees]]
+key = "sinners"
+film = "sinners"
+
+[[categories]]
+key = "makeup-hairstyling"
+name = "Makeup and Hairstyling"
+leads_with = "film"
+
+[[categories.nominees]]
+key = "frankenstein"
+film = "frankenstein"
+
+[[categories.nominees]]
+key = "kokuho"
+film = "kokuho"
+
+[[categories.nominees]]
+key = "sinners"
+film = "sinners"
+
+[[categories.nominees]]
+key = "the-smashing-machine"
+film = "the-smashing-machine"
+
+[[categories.nominees]]
+key = "the-ugly-stepsister"
+film = "the-ugly-stepsister"
+
+[[categories]]
+key = "production-design"
+name = "Production Design"
+leads_with = "film"
+
+[[categories.nominees]]
+key = "frankenstein"
+film = "frankenstein"
+
+[[categories.nominees]]
+key = "hamnet"
+film = "hamnet"
+
+[[categories.nominees]]
+key = "marty-supreme"
+film = "marty-supreme"
+
+[[categories.nominees]]
+key = "one-battle-after-another"
+film = "one-battle-after-another"
+
+[[categories.nominees]]
+key = "sinners"
+film = "sinners"
+
+[[categories]]
+key = "original-score"
+name = "Music (Original Score)"
+leads_with = "film"
+
+[[categories.nominees]]
+key = "bugonia"
+film = "bugonia"
+credited = "Jerskin Fendrix"
+
+[[categories.nominees]]
+key = "frankenstein"
+film = "frankenstein"
+credited = "Alexandre Desplat"
+
+[[categories.nominees]]
+key = "hamnet"
+film = "hamnet"
+credited = "Max Richter"
+
+[[categories.nominees]]
+key = "one-battle-after-another"
+film = "one-battle-after-another"
+credited = "Jonny Greenwood"
+
+[[categories.nominees]]
+key = "sinners"
+film = "sinners"
+credited = "Ludwig Göransson"
+
+[[categories]]
+key = "original-song"
+name = "Music (Original Song)"
+leads_with = "film"
+
+[[categories.nominees]]
+key = "dear-me"
+film = "diane-warren-relentless"
+credited = "Diane Warren"
+title = "Dear Me"
+
+[[categories.nominees]]
+key = "golden"
+film = "kpop-demon-hunters"
+credited = "Ejae, Mark Sonnenblick, Joong Gyu Kwak, Yu Han Lee, Hee Dong Nam, Jeong Hoon Seo and Teddy Park"
+title = "Golden"
+
+[[categories.nominees]]
+key = "i-lied-to-you"
+film = "sinners"
+credited = "Raphael Saadiq and Ludwig Göransson"
+title = "I Lied to You"
+
+[[categories.nominees]]
+key = "sweet-dreams-of-joy"
+film = "viva-verdi"
+credited = "Nicholas Pike"
+title = "Sweet Dreams of Joy"
+
+[[categories.nominees]]
+key = "train-dreams"
+film = "train-dreams"
+credited = "Nick Cave and Bryce Dessner"
+title = "Train Dreams"
+
+[[categories]]
+key = "sound"
+name = "Sound"
+leads_with = "film"
+
+[[categories.nominees]]
+key = "f1"
+film = "f1"
+
+[[categories.nominees]]
+key = "frankenstein"
+film = "frankenstein"
+
+[[categories.nominees]]
+key = "one-battle-after-another"
+film = "one-battle-after-another"
+
+[[categories.nominees]]
+key = "sinners"
+film = "sinners"
+
+[[categories.nominees]]
+key = "sirat"
+film = "sirat"
+
+[[categories]]
+key = "visual-effects"
+name = "Visual Effects"
+leads_with = "film"
+
+[[categories.nominees]]
+key = "avatar-fire-and-ash"
+film = "avatar-fire-and-ash"
+
+[[categories.nominees]]
+key = "f1"
+film = "f1"
+
+[[categories.nominees]]
+key = "jurassic-world-rebirth"
+film = "jurassic-world-rebirth"
+
+[[categories.nominees]]
+key = "the-lost-bus"
+film = "the-lost-bus"
+
+[[categories.nominees]]
+key = "sinners"
+film = "sinners"
+
+[[categories]]
+key = "animated-feature"
+name = "Animated Feature Film"
+leads_with = "film"
+
+[[categories.nominees]]
+key = "arco"
+film = "arco"
+
+[[categories.nominees]]
+key = "elio"
+film = "elio"
+
+[[categories.nominees]]
+key = "kpop-demon-hunters"
+film = "kpop-demon-hunters"
+
+[[categories.nominees]]
+key = "little-amelie"
+film = "little-amelie"
+
+[[categories.nominees]]
+key = "zootopia-2"
+film = "zootopia-2"
+
+[[categories]]
+key = "international-feature"
+name = "International Feature Film"
+leads_with = "film"
+
+[[categories.nominees]]
+key = "it-was-just-an-accident"
+film = "it-was-just-an-accident"
+credited = "France"
+
+[[categories.nominees]]
+key = "the-secret-agent"
+film = "the-secret-agent"
+credited = "Brazil"
+
+[[categories.nominees]]
+key = "sentimental-value"
+film = "sentimental-value"
+credited = "Norway"
+
+[[categories.nominees]]
+key = "sirat"
+film = "sirat"
+credited = "Spain"
+
+[[categories.nominees]]
+key = "the-voice-of-hind-rajab"
+film = "the-voice-of-hind-rajab"
+credited = "Tunisia"
+
+[[categories]]
+key = "documentary-feature"
+name = "Documentary Feature Film"
+leads_with = "film"
+
+[[categories.nominees]]
+key = "the-alabama-solution"
+film = "the-alabama-solution"
+
+[[categories.nominees]]
+key = "come-see-me-in-the-good-light"
+film = "come-see-me-in-the-good-light"
+
+[[categories.nominees]]
+key = "cutting-through-rocks"
+film = "cutting-through-rocks"
+
+[[categories.nominees]]
+key = "mr-nobody-against-putin"
+film = "mr-nobody-against-putin"
+
+[[categories.nominees]]
+key = "the-perfect-neighbor"
+film = "the-perfect-neighbor"
+
+[[categories]]
+key = "animated-short"
+name = "Animated Short Film"
+leads_with = "film"
+
+[[categories.nominees]]
+key = "butterfly"
+film = "butterfly"
+
+[[categories.nominees]]
+key = "forevergreen"
+film = "forevergreen"
+
+[[categories.nominees]]
+key = "the-girl-who-cried-pearls"
+film = "the-girl-who-cried-pearls"
+
+[[categories.nominees]]
+key = "retirement-plan"
+film = "retirement-plan"
+
+[[categories.nominees]]
+key = "the-three-sisters"
+film = "the-three-sisters"
+
+[[categories]]
+key = "live-action-short"
+name = "Live Action Short Film"
+leads_with = "film"
+
+[[categories.nominees]]
+key = "butchers-stain"
+film = "butchers-stain"
+
+[[categories.nominees]]
+key = "a-friend-of-dorothy"
+film = "a-friend-of-dorothy"
+
+[[categories.nominees]]
+key = "jane-austens-period-drama"
+film = "jane-austens-period-drama"
+
+[[categories.nominees]]
+key = "the-singers"
+film = "the-singers"
+
+[[categories.nominees]]
+key = "two-people-exchanging-saliva"
+film = "two-people-exchanging-saliva"
+
+[[categories]]
+key = "documentary-short"
+name = "Documentary Short Film"
+leads_with = "film"
+
+[[categories.nominees]]
+key = "all-the-empty-rooms"
+film = "all-the-empty-rooms"
+
+[[categories.nominees]]
+key = "armed-only-with-a-camera"
+film = "armed-only-with-a-camera"
+
+[[categories.nominees]]
+key = "children-no-more"
+film = "children-no-more"
+
+[[categories.nominees]]
+key = "the-devil-is-busy"
+film = "the-devil-is-busy"
+
+[[categories.nominees]]
+key = "perfectly-a-strangeness"
+film = "perfectly-a-strangeness"

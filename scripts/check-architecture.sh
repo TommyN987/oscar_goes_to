@@ -17,6 +17,14 @@ if [[ "$workspace_members" != "adapters application domain" ]]; then
     failed=1
 fi
 
+# The folders beside the workspace: the SPA, the season files and the documentation.
+for folder in frontend seasons docs; do
+    if [[ ! -d "$folder" ]]; then
+        echo "The repository must have the folder $folder/ at its root (spec rule 2.1.1)."
+        failed=1
+    fi
+done
+
 # domain: no IO, async runtime or serialization. It is an allow-list, so a new dependency is a decision.
 # thiserror derives Display and Error for error types; the other five are what its derive macro is built from.
 domain_allowed="thiserror

@@ -34,6 +34,8 @@ thiserror.workspace = true
 # Writes an instant as RFC 3339 on the wire; already in the tree, with this feature, through sqlx.
 time = { version = "0.3.55", features = ["formatting"] }
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "net", "signal"] }
+# Reads a season file (spec rule 4.1.1); serializing TOML is not needed.
+toml = { version = "1.2.3", default-features = false, features = ["std", "serde", "parse"] }
 tower-http = { version = "0.7.1", features = ["fs", "set-header"] }
 tracing = "0.1.44"
 tracing-opentelemetry = "=0.34.0"

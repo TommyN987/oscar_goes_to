@@ -32,6 +32,8 @@ paths:
   A sign-in and a removal of the same Google account each take the account's lock first (`lock_account` in
   `postgres/identity.rs`), so a sign-in never adds back a player whose removal is under way.
 - Wire types belong to `adapters`. The domain carries no serialization or OpenAPI annotations.
+- A season file is read by `season_file.rs` into `Season::new`, which decides what a valid season is; the file's own types are private to that module.
+  Every file in `seasons/` is parsed by a test. The fixture season, the real 98th, is `tests/fixtures/98.toml`; it is never put in `seasons/`.
 - Scores are derived on every read and never stored.
 
 ## Errors

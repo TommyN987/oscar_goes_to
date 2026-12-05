@@ -321,7 +321,7 @@ mod tests {
         }
     }
 
-    /// The part of spec rule 1.1.1 that needs no seed file; plan item P4.2 closes the rule with the 99th seed.
+    /// The part of spec rule 1.1.1 that needs no seed file; the adapters' `rule_1_1_1_the_99th_seed_loads_with_24_categories` closes it.
     #[test]
     fn a_season_keeps_its_ceremony_number_lock_instant_and_category_order() {
         let keys: Vec<String> = (1..=24).map(|position| format!("category-{position}")).collect();
@@ -388,6 +388,7 @@ mod tests {
         assert_eq!(season.film(&film_key("eeaao")), Some(&film("eeaao")));
     }
 
+    // The `rule_4_1_4_` tests pin the rule's named errors; the import exiting non-zero on each is P4.3's.
     #[test]
     fn rule_4_1_4_a_season_without_categories_is_refused() {
         assert_eq!(season_of(vec![]), Err(SeasonError::NoCategories));
