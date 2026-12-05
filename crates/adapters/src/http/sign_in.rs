@@ -64,6 +64,8 @@ pub(super) enum SignInFailure {
     /// The admin removed the account, so the sign-in page shows the refusal instead of the button (spec rule 3.1.5).
     Blocked,
     ServerError,
+    /// The client went past its sign-in limit (spec rule 6.5.3), before the attempt reached sign-in.
+    TooManyRequests,
 }
 
 impl SignInFailure {
@@ -74,6 +76,7 @@ impl SignInFailure {
             Self::UnverifiedEmail => "unverified_email",
             Self::Blocked => "blocked",
             Self::ServerError => "server_error",
+            Self::TooManyRequests => "too_many_requests",
         }
     }
 
@@ -117,9 +120,10 @@ pub struct StartSignInQuery {
     tag = "session",
     params(StartSignInQuery),
     responses(
-        (status = SEE_OTHER, description = "Google's consent page.", headers(("Location" = String))),
+        (status = SEE_OTHER, description = "Google's consent page; or `/sign-in?failure=too_many_requests` once this client has gone past its sign-in limit (spec rule 6.5.3).", headers(("Location" = String))),
         (status = INTERNAL_SERVER_ERROR, description = "The server failed.", body = ApiError),
         (status = SERVICE_UNAVAILABLE, description = "Sign-in with Google is not set up on this server.", body = ApiError),
+        (status = FORBIDDEN, description = "The browser fetched it as something other than a page (`navigation_required`); only a navigation signs in.", body = ApiError),
     )
 )]
 pub async fn start_sign_in(
@@ -174,8 +178,9 @@ pub struct SignInCallbackQuery {
     tag = "session",
     params(SignInCallbackQuery),
     responses(
-        (status = SEE_OTHER, description = "The return path once signed in, or `/sign-in?failure=` `canceled`, `google_error`, `unverified_email` or `server_error`, with the attempt's `return_to`; or `/sign-in?failure=blocked` for an account the admin removed.", headers(("Location" = String))),
+        (status = SEE_OTHER, description = "The return path once signed in, or `/sign-in?failure=` `canceled`, `google_error`, `unverified_email` or `server_error`, with the attempt's `return_to`; or `/sign-in?failure=blocked` for an account the admin removed; or `/sign-in?failure=too_many_requests` once this client has gone past its sign-in limit (spec rule 6.5.3).", headers(("Location" = String))),
         (status = SERVICE_UNAVAILABLE, description = "Sign-in with Google is not set up on this server.", body = ApiError),
+        (status = FORBIDDEN, description = "The browser fetched it as something other than a page (`navigation_required`); only a navigation signs in.", body = ApiError),
     )
 )]
 pub async fn sign_in_callback(

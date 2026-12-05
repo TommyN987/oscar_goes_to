@@ -45,7 +45,7 @@ Done when each feature slice cites the bars it meets.
 |---|---|---|---|---|
 | 6.5.1 | MUST | Responses carry a content security policy, `frame-ancestors 'none'`, HSTS and `nosniff` | A header test asserts them, and the journeys raise no policy violation | C, T |
 | 6.5.2 | MUST | Inputs are bounded: a body-size cap, and display names of 1–40 characters with no control characters | An oversize body returns 413 | C |
-| 6.5.3 | SHOULD | Sign-in and write routes are rate-limited in the app | A burst beyond the limit returns 429 | R, C |
+| 6.5.3 | SHOULD | Sign-in and write routes are rate-limited in the app | A burst of writes beyond the limit returns 429; a burst of sign-ins beyond it ends on the sign-in page with a notice | R, C, U |
 | 6.5.4 | MUST | The frontend never renders raw HTML | A lint rule forbids it | C |
 | 6.5.5 | MUST | Leaderboard and statistics responses contain no pick and no email | Their schemas in `openapi.json` have no such field | F |
 | 6.5.6 | MUST | Telemetry carries no cookie, token or authorization code | The scan in 2.7.6 also searches for them | C |

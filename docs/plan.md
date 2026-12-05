@@ -171,6 +171,21 @@ Needs P2.5 and P1.2.
 - P3.11 comes before P3.10, with Tommy's approval on 2026-12-04: the consent screen that P3.10 publishes links to `/privacy`.
 - **1.6.7** and **3.5.3** left P3.8 for P9.1 under D22 before it was built, with Tommy's approval on 2026-12-04:
   both are done when a removed player vanishes from the leaderboard, which P9.1 builds. P3.8 proves the removal, the block and the refused sign-in.
+- **4.8.8.2** closed at P3.8 on rule 1.6.7's requirement, removal and block, with Tommy's ruling on 2026-12-05 ([review of P3.8](reviews/p3.8-admin-players.md), Q1);
+  its "applies rule 1.6.7" does not wait for the leaderboard half, which P9.1 proves.
+- P3.9's choices, with Tommy's approval on 2026-12-05:
+  - ended sessions are purged on each sign-in, so no scheduler is needed;
+  - a request records its session's use only once the recorded one is an hour old (finding 6.5 of the [review of P3.2](reviews/p3.2-sessions.md)),
+    so a session may end up to an hour before 90 days after its last request; 3.2.4's day-89 and day-91 test still holds;
+  - sign-in allows a client a burst of 60 requests, start and callback each counting, so 30 sign-ins, then one request every 10 s;
+    writes allow a session a burst of 30, then two a second, and a client a burst of 300, then 30 a second.
+    The client is the last `X-Forwarded-For` entry, an IPv6 address counting as its /64. A refused write is 429 `too_many_requests`;
+  - **6.5.3**'s done-condition was amended on 2026-12-05 ([review of P3.9](reviews/p3.9-identity-close.md), Q2):
+    sign-in is a page the browser navigates to, so a refused sign-in ends on `/sign-in?failure=too_many_requests` instead of a bare 429.
+    Sign-in fetched as anything but a page, such as another site's image, is refused uncounted (Q3);
+  - **4.7.2** keeps two families for the app's own text: Google Sans, self-hosted under the OFL, sets only the Google button,
+    whose guidelines (rule 4.8.1.5) name it;
+  - the blocked page's "Use a different Google account" stays a plain button.
 - P3.8's removal deletes the player and blocks the account in one storage method, in one transaction, with Tommy's approval on 2026-12-04.
 - P3.8's "Use a different Google account" starts sign-in with Google's account chooser; a signed-in non-admin who opens the admin page goes home.
   Both with Tommy's approval on 2026-12-04.

@@ -22,7 +22,8 @@ export type SignInPageData = {
 
 /**
  * The messages for the `failure` the sign-in callback sends (spec rules 3.1.6 and 4.8.10.2).
- * `server_error` is the callback's own failure (finding 2.7 of the P3.4 review).
+ * `server_error` is the callback's own failure (finding 2.7 of the P3.4 review);
+ * `too_many_requests` ends a sign-in past its client's limit, at its start or its callback (spec rule 6.5.3).
  */
 const FAILURES: Record<string, NoticeContent> = {
 	canceled: { tone: 'info', text: 'Sign-in was canceled. Try again when you’re ready.' },
@@ -31,7 +32,11 @@ const FAILURES: Record<string, NoticeContent> = {
 		tone: 'error',
 		text: 'Your Google email isn’t verified. Verify it with Google, then try again.'
 	},
-	server_error: { tone: 'error', text: SERVER_FAILED }
+	server_error: { tone: 'error', text: SERVER_FAILED },
+	too_many_requests: {
+		tone: 'error',
+		text: 'Too many sign-ins from your network at once. Wait a minute, then try again.'
+	}
 };
 
 /** The sign-in page a deletion ends on, which says the account is deleted (spec rule 4.8.9.4). */

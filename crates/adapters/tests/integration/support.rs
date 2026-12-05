@@ -66,6 +66,10 @@ impl FakeClock {
     pub fn go_to_day(&self, day: i64) {
         *self.0.lock().unwrap() = UtcInstant::from_millis_since_epoch(day * DAY_MILLIS);
     }
+
+    pub fn go_to_minute(&self, day: i64, minute: i64) {
+        *self.0.lock().unwrap() = UtcInstant::from_millis_since_epoch(day * DAY_MILLIS + minute * 60 * 1000);
+    }
 }
 
 impl Clock for FakeClock {

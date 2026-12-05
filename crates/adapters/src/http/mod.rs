@@ -11,6 +11,7 @@ mod fake_identity;
 mod health;
 mod json_body;
 mod mutation_guard;
+mod rate_limit;
 mod request_telemetry;
 mod security_headers;
 mod session;
@@ -101,6 +102,7 @@ fn api() -> OpenApiRouter<ApiState> {
         .routes(routes!(account::delete_my_account))
         .routes(routes!(admin::list_players))
         .routes(routes!(admin::remove_player))
+        .routes(routes!(admin::list_blocked_accounts))
         .routes(routes!(sign_in::start_sign_in))
         .routes(routes!(sign_in::sign_in_callback))
         .fallback(error::unknown_operation);
@@ -132,6 +134,10 @@ pub fn router(spa: Option<Spa>, state: ApiState, telemetry: Telemetry) -> Router
         .layer(middleware::from_fn_with_state(
             state.clone(),
             mutation_guard::refuse_foreign_or_non_json_mutation,
+        ))
+        .layer(middleware::from_fn_with_state(
+            rate_limit::RateLimits::new(),
+            rate_limit::limit_sign_ins_and_writes,
         ))
         .with_state(state)
         .layer(SetResponseHeaderLayer::overriding(CACHE_CONTROL, NEVER_STORE));

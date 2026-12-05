@@ -7,6 +7,7 @@ use application::session::{SignInError, SignOutError, authenticate, sign_in, sig
 use application::session_token::SessionToken;
 use domain::player::{DisplayName, IdentityClaims, Player, PlayerName};
 use sqlx::PgPool;
+use time::{Duration, OffsetDateTime};
 
 use crate::support::FakeClock;
 
@@ -263,4 +264,132 @@ async fn a_sign_in_that_presents_an_ended_session_succeeds(database: PgPool) {
 
     assert!(matches!(actor_of(&again, &storage, &clock).await, Actor::Player(_)));
     assert_eq!(actor_of(&ended, &storage, &clock).await, Actor::Anonymous);
+}
+
+/// The stored row of the one session, as its version and its recorded last use.
+/// `xmin` changes at every write of the row, even one that stores the same values.
+async fn session_row(database: &PgPool) -> (String, OffsetDateTime) {
+    sqlx::query_as("SELECT xmin::text, last_used_at FROM sessions")
+        .fetch_one(database)
+        .await
+        .unwrap()
+}
+
+/// Review of P3.2, finding 6.5: a request writes the session's last use only once the recorded one is an hour old.
+#[sqlx::test]
+async fn a_request_within_the_hour_of_the_recorded_use_writes_nothing(database: PgPool) {
+    let storage = PostgresStorage::new(database.clone());
+    let clock = FakeClock::on_day(0);
+    let token = sign_in_on_a_new_device(&pat(), &storage, &clock).await;
+    let signed_in = session_row(&database).await;
+
+    clock.go_to_minute(0, 59);
+    player_of(actor_of(&token, &storage, &clock).await);
+    let within_the_hour = session_row(&database).await;
+    clock.go_to_minute(0, 61);
+    player_of(actor_of(&token, &storage, &clock).await);
+    let past_the_hour = session_row(&database).await;
+
+    assert_eq!(within_the_hour, signed_in);
+    assert_eq!(past_the_hour.1, OffsetDateTime::UNIX_EPOCH + Duration::minutes(61));
+}
+
+/// The sessions last used 90 days ago or more, which have ended (spec rule 3.2.4), at `day`.
+async fn ended_sessions(database: &PgPool, day: i64) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM sessions WHERE last_used_at <= $1")
+        .bind(OffsetDateTime::UNIX_EPOCH + Duration::days(day - 90))
+        .fetch_one(database)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test]
+async fn rule_3_2_7_a_sign_in_purges_every_ended_session(database: PgPool) {
+    let storage = PostgresStorage::new(database.clone());
+    let clock = FakeClock::on_day(0);
+    sign_in_on_a_new_device(&identity("subject-sam", "sam@example.com"), &storage, &clock).await;
+    sign_in_on_a_new_device(&pat(), &storage, &clock).await;
+    clock.go_to_day(50);
+    let pats_laptop = sign_in_on_a_new_device(&pat(), &storage, &clock).await;
+    clock.go_to_day(95);
+    assert_eq!(
+        ended_sessions(&database, 95).await,
+        2,
+        "two sessions have ended before the purge"
+    );
+
+    let lees_phone = sign_in_on_a_new_device(&identity("subject-lee", "lee@example.com"), &storage, &clock).await;
+
+    assert_eq!(ended_sessions(&database, 95).await, 0);
+    let remaining: i64 = sqlx::query_scalar("SELECT count(*) FROM sessions")
+        .fetch_one(&database)
+        .await
+        .unwrap();
+    assert_eq!(remaining, 2, "the live sessions stay");
+    player_of(actor_of(&pats_laptop, &storage, &clock).await);
+    player_of(actor_of(&lees_phone, &storage, &clock).await);
+}
+
+/// Rule 3.2.7 at its bound: a session last used exactly 90 days ago has ended and goes;
+/// one used a minute later is live (spec rule 3.2.4) and stays.
+#[sqlx::test]
+async fn a_sign_in_purges_a_session_used_90_days_ago_and_keeps_one_used_a_minute_later(database: PgPool) {
+    let storage = PostgresStorage::new(database.clone());
+    let clock = FakeClock::on_day(0);
+    sign_in_on_a_new_device(&identity("subject-sam", "sam@example.com"), &storage, &clock).await;
+    clock.go_to_minute(0, 1);
+    let pats_laptop = sign_in_on_a_new_device(&pat(), &storage, &clock).await;
+    clock.go_to_day(90);
+
+    sign_in_on_a_new_device(&identity("subject-lee", "lee@example.com"), &storage, &clock).await;
+
+    let remaining: i64 = sqlx::query_scalar("SELECT count(*) FROM sessions")
+        .fetch_one(&database)
+        .await
+        .unwrap();
+    assert_eq!(remaining, 2, "pat's session and lee's stay; sam's goes");
+    player_of(actor_of(&pats_laptop, &storage, &clock).await);
+}
+
+/// The purge only tidies: when it fails, the sign-in it follows still succeeds.
+#[sqlx::test]
+async fn a_sign_in_succeeds_when_the_purge_fails(database: PgPool) {
+    sqlx::raw_sql(
+        "CREATE FUNCTION refuse_delete() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'no delete'; END $$;
+         CREATE TRIGGER refuse_delete BEFORE DELETE ON sessions FOR EACH STATEMENT EXECUTE FUNCTION refuse_delete();",
+    )
+    .execute(&database)
+    .await
+    .unwrap();
+    let storage = PostgresStorage::new(database);
+    let clock = FakeClock::on_day(0);
+
+    let signed_in = sign_in(pat(), None, &storage, &clock).await;
+
+    let token = signed_in.expect("the sign-in succeeds");
+    player_of(actor_of(&token, &storage, &clock).await);
+}
+
+/// Two requests that both read a stale use write in either order; the later instant stays recorded.
+#[sqlx::test]
+async fn a_late_write_of_an_earlier_use_does_not_move_the_last_use_back(database: PgPool) {
+    use application::storage::SessionStore;
+    use domain::time::UtcInstant;
+    let storage = PostgresStorage::new(database.clone());
+    let clock = FakeClock::on_day(0);
+    let token = sign_in_on_a_new_device(&pat(), &storage, &clock).await;
+    let day = |day: i64| UtcInstant::from_millis_since_epoch(day * 24 * 60 * 60 * 1000);
+    let both_read_a_stale_use = day(3);
+
+    storage
+        .use_session(&token.hash(), day(2), day(-88), both_read_a_stale_use)
+        .await
+        .unwrap();
+    storage
+        .use_session(&token.hash(), day(1), day(-88), both_read_a_stale_use)
+        .await
+        .unwrap();
+
+    let (_, last_used_at) = session_row(&database).await;
+    assert_eq!(last_used_at, OffsetDateTime::UNIX_EPOCH + Duration::days(2));
 }

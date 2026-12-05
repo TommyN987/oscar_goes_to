@@ -66,6 +66,19 @@ pub struct ListedPlayer {
     pub joined_at: UtcInstant,
 }
 
+/// The Google accounts the admin has removed (spec rule 1.6.7).
+pub trait BlockedAccountStore: Sync {
+    /// Every blocked account, the most recently removed first.
+    fn list_blocked_accounts(&self) -> impl Future<Output = Result<Vec<BlockedAccount>, StorageError>> + Send;
+}
+
+/// A blocked account as the admin's list shows it (spec rule 4.8.8.4).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlockedAccount {
+    pub email: String,
+    pub removed_at: UtcInstant,
+}
+
 /// Why a player was not added or refreshed.
 #[derive(Debug, thiserror::Error)]
 pub enum AddOrRefreshPlayerError {
@@ -104,14 +117,22 @@ pub trait SessionStore: Sync {
         now: UtcInstant,
     ) -> impl Future<Output = Result<(), StorageError>> + Send;
 
-    /// Marks the session as used at `now` and returns its player,
-    /// if the session exists and was last used after `live_if_used_after`.
+    /// Returns the session's player, if the session exists and was last used after `live_if_used_after`.
+    /// Records `now` as its last use only when the recorded one is before `record_if_used_before`;
+    /// otherwise nothing is written.
     fn use_session(
         &self,
         token_hash: &SessionTokenHash,
         now: UtcInstant,
         live_if_used_after: UtcInstant,
+        record_if_used_before: UtcInstant,
     ) -> impl Future<Output = Result<Option<Player>, StorageError>> + Send;
+
+    /// Deletes every session last used at or before `live_if_used_after`, which have ended (spec rule 3.2.7).
+    fn purge_ended_sessions(
+        &self,
+        live_if_used_after: UtcInstant,
+    ) -> impl Future<Output = Result<(), StorageError>> + Send;
 
     /// Ends one session. Ending a session that does not exist is not an error.
     fn end_session(&self, token_hash: &SessionTokenHash) -> impl Future<Output = Result<(), StorageError>> + Send;

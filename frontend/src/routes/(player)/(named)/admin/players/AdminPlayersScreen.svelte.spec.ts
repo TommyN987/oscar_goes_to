@@ -11,14 +11,34 @@ const players = [
 	{ id: 1, display_name: 'Tommy', email: 'tommy@example.com', joined_at: '2026-01-22T12:00:00Z' }
 ];
 
+const blocked = [
+	{ email: 'spoiler.alert@example.com', removed_at: '2026-03-10T12:00:00Z' },
+	{ email: 'second.account@example.com', removed_at: '2026-02-26T12:00:00Z' }
+];
+
 /** The screen for the admin with ID 1; `onremove` records the removals it reports. */
-function renderScreen(notice: NoticeContent | null = null, busy = false) {
+function renderScreen(
+	notice: NoticeContent | null = null,
+	busy = false,
+	blockedAccounts: typeof blocked = blocked
+) {
 	const onremove = vi.fn();
-	render(AdminPlayersScreen, { players, ownId: 1, notice, busy, onremove });
+	render(AdminPlayersScreen, {
+		players,
+		blocked: blockedAccounts,
+		ownId: 1,
+		notice,
+		busy,
+		onremove
+	});
 	return onremove;
 }
 
-const rows = () => page.getByRole('row').elements().slice(1);
+const playersTable = () => page.getByRole('table', { name: 'Who’s in the room.' });
+const blockedTable = () => page.getByRole('table', { name: 'Blocked accounts' });
+const rows = () => playersTable().getByRole('row').elements().slice(1);
+const cells = (row: Element) =>
+	[...row.querySelectorAll('td')].map((cell) => cell.textContent?.replace(/\s+/g, ' ').trim());
 const confirmation = () => page.getByRole('dialog', { name: 'Remove Sam?' });
 
 it('heads the page with its eyebrow, title and the number of players', async () => {
@@ -42,15 +62,13 @@ it('heads the page with its eyebrow, title and the number of players', async () 
 it('rule 4.8.8.1: the table has Name, Email, Joined and a Remove action, one row per player, as listed', async () => {
 	renderScreen();
 
-	await expect.element(page.getByRole('table')).toBeVisible();
+	await expect.element(playersTable()).toBeVisible();
 	expect(
-		page
+		playersTable()
 			.getByRole('columnheader')
 			.elements()
 			.map((header) => header.textContent?.trim())
 	).toEqual(['Name', 'Email', 'Joined', 'Action']);
-	const cells = (row: Element) =>
-		[...row.querySelectorAll('td')].map((cell) => cell.textContent?.replace(/\s+/g, ' ').trim());
 	expect(rows().map(cells)).toEqual([
 		['Sam', 'sam@example.com', 'Mar 14, 2026', 'Remove'],
 		['No name yet', 'new@example.com', 'Mar 12, 2026', 'Remove'],
@@ -107,4 +125,39 @@ it('disables Remove while a request runs', async () => {
 
 	await expect.element(page.getByRole('button', { name: 'Remove Sam' })).toBeDisabled();
 	await expect.element(page.getByRole('button', { name: 'Remove new@example.com' })).toBeDisabled();
+});
+
+it('rule 4.8.8.4: the blocked list shows each blocked email and its removal date, as listed', async () => {
+	renderScreen();
+
+	await expect.element(page.getByText('These Google accounts can’t sign in.')).toBeVisible();
+	expect(
+		blockedTable()
+			.getByRole('columnheader')
+			.elements()
+			.map((header) => header.textContent?.trim())
+	).toEqual(['Email', 'Removed']);
+	expect(blockedTable().getByRole('row').elements().slice(1).map(cells)).toEqual([
+		['spoiler.alert@example.com', 'Mar 10, 2026'],
+		['second.account@example.com', 'Feb 26, 2026']
+	]);
+});
+
+it('says so when no account is blocked', async () => {
+	renderScreen(null, false, []);
+
+	await expect.element(page.getByText('No account is blocked.')).toBeVisible();
+	await expect.element(blockedTable()).not.toBeInTheDocument();
+});
+
+/** Rule 6.2.1 at phone width: a region that scrolls with nothing in it to focus fails the accessibility scan. */
+it('fits a long blocked email at 360 px, so the blocked list does not scroll', async () => {
+	await page.viewport(360, 800);
+	renderScreen(null, false, [
+		{ email: 'e2e-mk3x9q2f7a1b4c@example.com', removed_at: '2026-03-10T12:00:00Z' }
+	]);
+
+	const box = blockedTable().element().parentElement;
+	await expect.element(blockedTable()).toBeVisible();
+	expect(box?.scrollWidth).toBeLessThanOrEqual(box?.clientWidth ?? 0);
 });

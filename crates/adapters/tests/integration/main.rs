@@ -19,6 +19,7 @@ mod google_sign_in;
 mod http;
 mod openapi_walk;
 mod process;
+mod rate_limits;
 mod request_guards;
 mod schema;
 #[cfg(feature = "fake-identity")]

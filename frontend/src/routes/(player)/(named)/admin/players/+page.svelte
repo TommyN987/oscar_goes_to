@@ -43,6 +43,7 @@
 
 <AdminPlayersScreen
 	players={data.players}
+	blocked={data.blocked}
 	ownId={data.player.player_id}
 	{notice}
 	{busy}

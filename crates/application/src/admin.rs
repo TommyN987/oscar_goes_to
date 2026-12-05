@@ -1,10 +1,13 @@
-//! The admin's player use cases: list players and remove a player (spec rules 1.6.7, 3.3.3 and 4.8.8.1–4.8.8.3).
+//! The admin's player use cases: list players, remove a player and list the blocked accounts
+//! (spec rules 1.6.7, 3.3.3 and 4.8.8.1–4.8.8.4).
 
 use tracing::field::Empty;
 
 use crate::actor::{Actor, AdminRefusal};
 use crate::clock::Clock;
-use crate::storage::{DeleteAndBlockError, ListedPlayer, PlayerStore, StorageError};
+use crate::storage::{
+    BlockedAccount, BlockedAccountStore, DeleteAndBlockError, ListedPlayer, PlayerStore, StorageError,
+};
 use domain::player::PlayerId;
 
 /// Why the players were not listed.
@@ -22,6 +25,26 @@ pub async fn list_players<S: PlayerStore>(actor: &Actor, storage: &S) -> Result<
     let admin = actor.require_admin()?;
     tracing::Span::current().record("player.id", admin.id.value());
     Ok(storage.list_players().await?)
+}
+
+/// Why the blocked accounts were not listed.
+#[derive(Debug, thiserror::Error)]
+pub enum ListBlockedAccountsError {
+    #[error(transparent)]
+    Refused(#[from] AdminRefusal),
+    #[error(transparent)]
+    Storage(#[from] StorageError),
+}
+
+/// Every blocked account, the most recently removed first, for the admin only (spec rules 3.3.3 and 4.8.8.4).
+#[tracing::instrument(skip_all, fields(player.id = Empty))]
+pub async fn list_blocked_accounts<S: BlockedAccountStore>(
+    actor: &Actor,
+    storage: &S,
+) -> Result<Vec<BlockedAccount>, ListBlockedAccountsError> {
+    let admin = actor.require_admin()?;
+    tracing::Span::current().record("player.id", admin.id.value());
+    Ok(storage.list_blocked_accounts().await?)
 }
 
 /// Why a player was not removed.

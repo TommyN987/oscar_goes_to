@@ -24,6 +24,11 @@ it.each([
 	[
 		'failure=unverified_email',
 		'Your Google email isn’t verified. Verify it with Google, then try again.'
+	],
+	// Rule 6.5.3: a sign-in past its client's limit ends here.
+	[
+		'failure=too_many_requests',
+		'Too many sign-ins from your network at once. Wait a minute, then try again.'
 	]
 ])(
 	'rules 3.1.6 and 4.8.10.2: %s shows its own message above the button, and the button to retry',
@@ -142,4 +147,48 @@ it('rule 4.8.10.3: a blocked account sees "This account can’t join." and a but
 	await expect.element(button()).not.toBeInTheDocument();
 	await page.getByRole('button', { name: 'Use a different Google account' }).click();
 	expect(oncontinue).toHaveBeenCalledOnce();
+});
+
+/** The red, green and blue channels of a computed color. */
+const channels = (color: string) => (color.match(/\d+/g) ?? []).slice(0, 3).map(Number);
+
+/**
+ * Rule 4.8.1.5: Google's branding guidelines for a custom button, in the light theme
+ * (developers.google.com/identity/branding-guidelines): the full-color G, unaltered; a white fill inside a 1 px
+ * gray stroke; near-black text in Google Sans Medium, 14 px on 20 px; 12 px before the G, 10 px after it and
+ * 12 px after the text; and one of the guidelines' texts. The colors are the guidelines' values, as channels.
+ */
+it('rule 4.8.1.5: "Continue with Google" follows Google’s published button guidance', async () => {
+	renderFor();
+	await document.fonts.ready;
+	const google = button().element();
+	const style = getComputedStyle(google);
+	const logo = google.querySelector('svg');
+
+	expect(google.textContent?.trim()).toBe('Continue with Google');
+	expect(logo?.getAttribute('aria-hidden')).toBe('true');
+	// The G's red, blue, yellow and green.
+	expect(
+		[...(logo?.querySelectorAll('path') ?? [])].map((path) => channels(getComputedStyle(path).fill))
+	).toEqual([
+		[234, 67, 53],
+		[66, 133, 244],
+		[251, 188, 5],
+		[52, 168, 83]
+	]);
+	expect(channels(style.backgroundColor)).toEqual([255, 255, 255]);
+	for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
+		expect(style[`border${side}Width`]).toBe('1px');
+		expect(channels(style[`border${side}Color`])).toEqual([116, 119, 117]);
+	}
+	expect(channels(style.color)).toEqual([31, 31, 31]);
+	expect(style.fontFamily.startsWith('"Google Sans"')).toBe(true);
+	expect([style.fontWeight, style.fontSize, style.lineHeight]).toEqual(['500', '14px', '20px']);
+	expect([style.paddingLeft, style.columnGap, style.paddingRight]).toEqual([
+		'12px',
+		'10px',
+		'12px'
+	]);
+	const loaded = [...document.fonts].filter((face) => face.status === 'loaded');
+	expect(loaded.map((face) => face.family)).toContain('Google Sans');
 });

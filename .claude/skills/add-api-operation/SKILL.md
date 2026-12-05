@@ -42,7 +42,7 @@ Check package 6 as well: the error shape (6.4.1), input bounds (6.5.2), and what
 - Register it with one `.routes(routes!(...))` line in `http/mod.rs`.
 - Only health, sign-in start, sign-in callback and the current season are public (spec rule 4.6.2).
 - A mutation takes `SignedInActor` (unless it is public), then `ApiJson<T>`, `EmptyObject` when it has no input,
-  and declares 400, 401, 403, 413 and 415 (plan decision D23).
+  and declares 400, 401, 403, 413 and 415 (plan decision D23), and 429, which the rate limit answers (spec rule 6.5.3).
 - Check its entry in the table of `crates/adapters/tests/integration/openapi_walk.rs`: its operation ID and who may call it.
 - Test it through the router in `crates/adapters/tests/`, including each failure response.
 

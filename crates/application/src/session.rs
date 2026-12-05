@@ -3,7 +3,7 @@
 use std::error::Error;
 
 use domain::player::{IdentityClaims, Player, UnverifiedEmail, VerifiedIdentity};
-use domain::session::live_if_used_after;
+use domain::session::{live_if_used_after, record_use_if_used_before};
 use tracing::field::Empty;
 
 use crate::actor::{Actor, NotSignedIn};
@@ -61,6 +61,11 @@ pub async fn sign_in<S: PlayerStore + SessionStore>(
         storage.end_session(&presented.hash()).await?;
     }
     storage.start_session(&token.hash(), player, now).await?;
+    // Sign-ins are rare enough to bear it, and frequent enough that ended sessions do not pile up.
+    // The purge only tidies, so its failure, which the storage adapter has logged, does not undo the sign-in.
+    if storage.purge_ended_sessions(live_if_used_after(now)).await.is_err() {
+        tracing::info!("the ended sessions stay until a later sign-in purges them");
+    }
     Ok(token)
 }
 
@@ -80,7 +85,12 @@ pub async fn authenticate<S: SessionStore>(
     };
     let now = clock.now();
     let Some(player) = storage
-        .use_session(&presented.hash(), now, live_if_used_after(now))
+        .use_session(
+            &presented.hash(),
+            now,
+            live_if_used_after(now),
+            record_use_if_used_before(now),
+        )
         .await?
     else {
         return Ok(Actor::Anonymous);
