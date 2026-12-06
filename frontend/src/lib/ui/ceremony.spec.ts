@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ceremonyStart, ceremonyTitle } from './ceremony.ts';
+import { ceremonyName, ceremonyStart, ceremonyTitle } from './ceremony.ts';
 
 it.each([
 	[98, 'The 98th Academy Awards'],
@@ -12,6 +12,15 @@ it.each([
 	[113, 'The 113th Academy Awards']
 ])('ceremony %i is "%s"', (ceremony, title) => {
 	expect(ceremonyTitle(ceremony)).toBe(title);
+});
+
+/** Rule 4.7.4: the navigation's label, the title without its article. */
+it.each([
+	[98, '98th Academy Awards'],
+	[99, '99th Academy Awards'],
+	[101, '101st Academy Awards']
+])('ceremony %i is named "%s"', (ceremony, name) => {
+	expect(ceremonyName(ceremony)).toBe(name);
 });
 
 /** Open question O2, decided on 2026-12-05: the date the Academy announces, in Eastern time, wherever the viewer is. */

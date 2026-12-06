@@ -168,7 +168,7 @@ test('rule 4.8.11.1: the sign-in page’s link opens the privacy note, which a s
 }) => {
 	await page.goto('/sign-in');
 
-	await page.getByRole('link', { name: 'Read the privacy note' }).click();
+	await page.getByRole('link', { name: 'Privacy note' }).click();
 
 	await expect(page).toHaveURL((url) => url.pathname === '/privacy');
 	await expect(page.getByRole('heading', { name: 'What we keep, and who sees it.' })).toBeVisible();

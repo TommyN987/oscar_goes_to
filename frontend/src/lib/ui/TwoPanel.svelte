@@ -1,10 +1,12 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { type Ceremony, ceremonyStart, ceremonyTitle } from './ceremony.ts';
 
 	/**
 	 * The two-panel layout of sign-in and the name step (spec rules 4.5.1 and 4.5.2): the dark panel, and
-	 * `children` in the form panel above the independence notice. The dark panel shows the current season's title,
+	 * `children` in the form panel above its closing line, which is these pages' footer: the independence notice and
+	 * the privacy-note link (spec rules 4.5.6 and 3.5.4; P5.1's choices). The dark panel shows the current season's title,
 	 * numeral and date, from `ceremony` (spec rule 4.8.1.1); without a season it shows none of them.
 	 */
 	let { ceremony, children }: { ceremony: Ceremony | null; children: Snippet } = $props();
@@ -64,8 +66,9 @@
 			{@render children()}
 
 			<hr class="border-line" />
-			<p class="text-sm text-muted">
-				An independent celebration of cinema. Not affiliated with the Academy.
+			<p class="flex flex-col gap-1 text-sm text-muted">
+				<span>An independent celebration of cinema. Not affiliated with the Academy.</span>
+				<a class="link" href={resolve('/privacy')}>Privacy note</a>
 			</p>
 		</div>
 	</section>

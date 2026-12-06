@@ -1,7 +1,7 @@
 import { expect, test } from './support.ts';
 
 /** Rule 4.8.1.1: the run seeds the 99th through the image's own import (`scripts/e2e.sh`). */
-test('rule 4.8.1.1: with the 99th seeded, sign-in shows "99" and the 2027 date', async ({
+test('rules 4.8.1.1 and 4.7.4: with the 99th seeded, sign-in shows "99" and the 2027 date', async ({
 	page
 }) => {
 	await page.goto('/sign-in');

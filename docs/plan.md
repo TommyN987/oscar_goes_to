@@ -203,6 +203,19 @@ Needs P2.5 and P1.2.
     A nominee carries a credit in acting, directing, the screenplays, score, song (its writers) and international feature (its country);
     elsewhere the names are left out, as rule 4.1.1's notes say for the crafts.
 - P4.2 adds a folder check to `scripts/check-architecture.sh`: `frontend/`, `seasons/` and `docs/` at the root, the folders rule 2.1.1 names.
+- P5.1's choices, with Tommy's approval on 2026-12-06:
+  - the navigation links only pages that exist: "Your ballot", at `/`, from Open on. Each later page adds its own link,
+    "Make your picks" at P6.3, "Leaderboard" and "Statistics" at P9.1 and P9.2; **4.5.3** moves to P6.3 under D22,
+    where its done-condition, a locked season without the "Make your picks" link, can fail;
+  - rule 4.8.3.4's done-condition names the season label beside the wordmark and the name menu (`spec/README.md`);
+    the label shows from 1024 px wide, as the 390 frame leaves it out (the prototype hides it below 900 px);
+  - every page but the two-panel ones renders in the shell, from the root layout, the error page included;
+    the two-panel pages keep their frame, whose closing line carries the independence notice and the privacy-note link,
+    so sign-in's link moved there from under the button (rule 4.8.1.3 still finds all three under it);
+  - the name menu is the pattern "Name menu", drawn on the prototype's design-system board since 2026-11-19;
+  - the root layout reads the session and the season at each navigation and never throws, so a failure shows the error page
+    inside the shell; a visitor signed out or without a name sees no game link and no name menu;
+  - rule 4.8.10.5's test answers `/api/session` with 500 through `page.route`, the one stand-in for the API in the end-to-end suite.
 - P4.5's choices, with Tommy's approval on 2026-12-06:
   - O1: the production import is the Cloud Run job `gold-ballot-import`, which reads the database URL from Secret Manager,
     on the release image built from `main` by the workflow `import.yml`, which carries `seasons/`;
@@ -234,7 +247,7 @@ Needs P2.5 and P1.2.
   The name "The Gold Ballot" is set in the consent screen's branding, but Google shows users the domain until brand verification,
   which needs a domain Tommy owns. With P7.1's domain, verifying the brand is Tommy's choice; no rule asks for it.
 - **3.5.4** left P3.11 for P5.1 under D22, with Tommy's approval on 2026-12-04: its done-condition is the footer's link on every page, and P5.1 builds the footer.
-  Sign-in and the privacy note sit outside `(player)`, so the footer comes from the root layout. P3.11 builds the page, and its claims close 4.8.11.1.
+  P3.11 builds the page, and its claims close 4.8.11.1. Where the footer comes from was settled with P5.1's choices.
 - Rule 4.5.1's done-condition leaves out sign-in and the privacy note, an amendment Tommy accepted on 2026-12-04 (`spec/README.md`).
 - The harness serves the app over HTTPS through a Caddy edge: WebKit keeps no `Secure` cookie from `http://localhost`, and both cookies are `__Host-` (finding 6.9 of the P3.2 review).
   Playwright runs in its own container, so no browser is installed on a developer's machine.
@@ -271,7 +284,7 @@ P5.3 also needs [the review of P4.2](reviews/p4.2-seed-format.md): 2.5, the seas
 
 | # | Level | Item | Rules | Done when |
 |---|---|---|---|---|
-| P5.1 | MUST | Shell: phase navigation, name menu, footer, not-found, load error | 4.5.3, 4.5.4, 4.5.6, 4.5.8, 4.7.4, 4.8.10.1, 4.8.10.5, 4.8.3.4, 3.5.4 | `/nope` renders inside the shell; a player sees no Admin entry; seeding changes the nav label; every registered page's footer links to `/privacy` |
+| P5.1 | MUST | Shell: phase navigation, name menu, footer, not-found, load error | 4.5.4, 4.5.6, 4.5.8, 4.7.4, 4.8.10.1, 4.8.10.5, 4.8.3.4, 3.5.4 | `/nope` renders inside the shell; a player sees no Admin entry; seeding changes the nav label; every registered page's footer links to `/privacy` |
 | P5.2 | MUST | Upcoming notice and instant formatting | 4.2.14, 4.8.3.1, 4.8.3.2, 6.1.2 | Two browser time zones show two local times for one lock |
 | P5.3 | SHOULD | Category names and nominations date on the Upcoming notice | 4.8.3.3, 4.1.11 | 24 names render for the 99th |
 
@@ -285,7 +298,7 @@ P6.3 decides how a one-line place tells apart two nominees of one category that 
 |---|---|---|---|---|---|
 | P6.1 | MUST | Operations: get my ballot, set or clear one pick | 4.2.18, 1.2.6, 1.6.4, 1.2.1 | P4.1, P3.3, D7; [review of P4.3](reviews/p4.3-import-command.md): 2.4 | The five outcomes each have a use-case test, no operation takes another player's ID, and a player without a display name is refused with a code of its own (D7) |
 | P6.2 | MUST | Ballot editing rune module | 4.2.5, 4.2.6, 1.2.8, 6.4.2 | none | With reordered responses, page and server end on the last press; a failed save reverts |
-| P6.3 | MUST | "Make your picks" page | 4.2.1–4.2.4, 4.2.7–4.2.9, 1.2.7, 1.2.9, 6.3.2, 4.8.2.2, 4.8.2.4, 2.3.4, 6.3.1 | P6.1, P6.2, P5.1, P3.5.2, P3.6.1 | A keyboard-only journey completes a ballot, and the picks survive a reload; a sign-in-and-pick journey passes on the test image; the page is registered, and a test finds each category a labeled group whose toggles expose their pressed state and a name such as "Will win: Sean Penn"; a nameless player opening the ballot lands on the name step, and a valid name there opens the ballot |
+| P6.3 | MUST | "Make your picks" page | 4.2.1–4.2.4, 4.2.7–4.2.9, 1.2.7, 1.2.9, 6.3.2, 4.8.2.2, 4.8.2.4, 2.3.4, 6.3.1, 4.5.3 | P6.1, P6.2, P5.1, P3.5.2, P3.6.1 | A keyboard-only journey completes a ballot, and the picks survive a reload; a sign-in-and-pick journey passes on the test image; the page is registered, and a test finds each category a labeled group whose toggles expose their pressed state and a name such as "Will win: Sean Penn"; a nameless player opening the ballot lands on the name step, and a valid name there opens the ballot; an open season links "Make your picks", and a locked one does not (4.5.3) |
 | P6.4 | MUST | "Your ballot" review, the empty state, "How it works" | 4.2.10–4.2.13, 4.5.5 | P6.3 | The fixture reads "8 predictions saved · 3 favorites" |
 | P6.5 | MUST | Sealed view and lock crossing | 4.2.15, 4.2.17, 6.4.3 | P6.4, D8 | A journey crossing the lock ends read-only with a message |
 

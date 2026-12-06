@@ -46,6 +46,19 @@ it('rules 4.8.2.1 and 4.5.2: the form panel asks for a name, in the two-panel la
 		.toBeVisible();
 });
 
+it('rules 4.5.6 and 3.5.4: the closing line carries the independence notice and the privacy-note link', async () => {
+	await renderFor();
+
+	await expect
+		.element(
+			page.getByText('An independent celebration of cinema. Not affiliated with the Academy.')
+		)
+		.toBeVisible();
+	await expect
+		.element(page.getByRole('link', { name: 'Privacy note' }))
+		.toHaveAttribute('href', '/privacy');
+});
+
 /** Rule 4.8.2.2's form; plan item P6.3 closes the rule when a valid name opens the ballot. */
 it('one field, prefilled from Google, with its rule, and the button', async () => {
 	await renderFor();

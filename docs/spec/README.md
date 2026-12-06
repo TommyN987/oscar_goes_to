@@ -163,3 +163,8 @@ Tommy accepted one more the same day, after the review of plan item P3.10:
 - Whether Google's sign-in branding rules apply to the button (4.8.1.5).
 - Grafana Cloud alerting on the free tier (5.7).
 - Every item on the design's unverified list (2.8.4).
+
+Tommy accepted one more on 2026-12-06, before plan item P5.1 was built:
+
+- **4.8.3.4** is done when no game link appears, and the wordmark, the season label and the name menu do.
+  It had said only the wordmark and the name menu appear, but rule 4.7.4 and the frame put the season's label in the navigation too.
