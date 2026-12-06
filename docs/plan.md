@@ -48,7 +48,7 @@ D22 is Tommy's ruling of 2026-11-21, after the review of P3.2. D23 to D25 were a
 | D4 | Rule 5.1 is due on 20 January 2027, and rule 5.6 first runs in December 2026; the rest of package 5 stays at M2 | Spec package 5, amended |
 | D5 | Render (rule 2.5.8) is MAY, pursued only if proven necessary | Spec rule 2.5.8, amended |
 | D6 | The dress rehearsal (5.4) runs on the test image with a scratch database, because a fake season in production would hide the 99th or be invisible (1.1.4, 2.5.9) | This plan, P10.3 |
-| D7 | A signed-in player without a display name may only read who-am-I, set a name, sign out or delete the account; any other operation returns its own error code (4.8.2.4) | This plan, P6.1 |
+| D7 | A signed-in player without a display name may only read who-am-I, set a name, sign out or delete the account, besides the public operations of 4.6.2; any other operation returns its own error code (4.8.2.4) | This plan, P6.1 |
 | D8 | The end-to-end clock (6.4.3) is a control under the same compile-time feature as fake identity, covered by the release probe | This plan, P6.5 |
 | D9 | P2 holds every pure package-1 rule now, including those first used at M2 | This plan, P2 |
 | D10 | A season has nominees in every category or in none; import refuses anything between (Tommy's ruling) | Spec rule 4.1.4, amended |
@@ -203,6 +203,17 @@ Needs P2.5 and P1.2.
     A nominee carries a credit in acting, directing, the screenplays, score, song (its writers) and international feature (its country);
     elsewhere the names are left out, as rule 4.1.1's notes say for the crafts.
 - P4.2 adds a folder check to `scripts/check-architecture.sh`: `frontend/`, `seasons/` and `docs/` at the root, the folders rule 2.1.1 names.
+- P6.1's choices, with Tommy's approval on 2026-12-06:
+  - `GET /api/ballot` answers the current season's ceremony and the caller's picks by key;
+    `PUT /api/ballot/{category}/{kind}` sets a pick with `{"nominee": "<key>"}` or clears it with `null`, and refuses a body without `nominee`;
+  - the five outcomes of 4.2.18 are 204, 409 `locked`, 409 `not_open`, 422 `invalid_pick` and 401 `not_signed_in`;
+    both operations answer 404 `no_season` before any season is stored;
+  - rules 1.2.6 and 1.6.4 are amended (`spec/README.md`): no ballot operation takes a player's ID, and each answers with the caller's own picks;
+  - D7 holds in every operation that needs a session, except who am I, set display name, sign out and delete my account,
+    the admin's included: 403 `display_name_required`; a player who is not the admin learns `admin_only` first;
+  - a pick write takes a share lock on the season's row and decides inside its transaction, as the import does (finding 2.4 of the P4.3 review);
+  - the frontend's `readMyBallot` and `setPick` come with the operations, as `/add-api-operation` adds them; P6.2 and P6.3 are their first callers;
+  - the Upcoming notice's banner reads "Nominations: Thursday, January 21, 2027." (finding 2.6 of the P5.3 review).
 - P5.3's choices, with Tommy's approval on 2026-12-06:
   - the nominations date is a calendar date, `nominations_on = 2027-01-21` in the season file, a `CalendarDate` in the domain,
     counted in days as `UtcInstant` counts milliseconds, so the domain still needs no calendar; it is only shown;
@@ -312,7 +323,7 @@ P6.3 decides how a one-line place tells apart two nominees of one category that 
 
 | # | Level | Item | Rules | Needs | Done when |
 |---|---|---|---|---|---|
-| P6.1 | MUST | Operations: get my ballot, set or clear one pick | 4.2.18, 1.2.6, 1.6.4, 1.2.1 | P4.1, P3.3, D7; [review of P4.3](reviews/p4.3-import-command.md): 2.4 | The five outcomes each have a use-case test, no operation takes another player's ID, and a player without a display name is refused with a code of its own (D7) |
+| P6.1 | MUST | Operations: get my ballot, set or clear one pick | 4.2.18, 1.2.6, 1.6.4, 1.2.1 | P4.1, P3.3, D7; [review of P4.3](reviews/p4.3-import-command.md): 2.4 | The five outcomes each have a use-case test, no ballot operation takes a player's ID, and a player without a display name is refused with a code of its own (D7) |
 | P6.2 | MUST | Ballot editing rune module | 4.2.5, 4.2.6, 1.2.8, 6.4.2 | none | With reordered responses, page and server end on the last press; a failed save reverts |
 | P6.3 | MUST | "Make your picks" page | 4.2.1–4.2.4, 4.2.7–4.2.9, 1.2.7, 1.2.9, 6.3.2, 4.8.2.2, 4.8.2.4, 2.3.4, 6.3.1, 4.5.3 | P6.1, P6.2, P5.1, P3.5.2, P3.6.1 | A keyboard-only journey completes a ballot, and the picks survive a reload; a sign-in-and-pick journey passes on the test image; the page is registered, and a test finds each category a labeled group whose toggles expose their pressed state and a name such as "Will win: Sean Penn"; a nameless player opening the ballot lands on the name step, and a valid name there opens the ballot; an open season links "Make your picks", and a locked one does not (4.5.3) |
 | P6.4 | MUST | "Your ballot" review, the empty state, "How it works" | 4.2.10–4.2.13, 4.5.5 | P6.3 | The fixture reads "8 predictions saved · 3 favorites" |

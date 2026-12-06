@@ -90,6 +90,16 @@ impl Ballot {
         }
     }
 
+    /// Each category with a pick, in key order, with its picks.
+    pub fn categories(&self) -> impl Iterator<Item = (&CategoryKey, &CategoryPicks)> {
+        self.0.iter()
+    }
+
+    /// Whether no category holds a pick.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     /// Whether the player predicted at least one winner, which puts them on the leaderboard
     /// (spec rule 1.4.4).
     pub fn has_a_will_win_pick(&self) -> bool {

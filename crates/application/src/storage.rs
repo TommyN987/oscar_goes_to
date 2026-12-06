@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::future::Future;
 
+use domain::ballot::{Ballot, PickKind};
 use domain::player::{DisplayName, Player, PlayerId, VerifiedIdentity};
 use domain::season::{CategoryKey, NomineeKey, Season};
 use domain::seed_diff::Usage;
@@ -73,6 +74,52 @@ pub struct ListedPlayer {
 pub trait BlockedAccountStore: Sync {
     /// Every blocked account, the most recently removed first.
     fn list_blocked_accounts(&self) -> impl Future<Output = Result<Vec<BlockedAccount>, StorageError>> + Send;
+}
+
+/// One pick to set, or to clear with no nominee (spec rule 4.2.18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PickWrite {
+    pub category: CategoryKey,
+    pub kind: PickKind,
+    pub nominee: Option<NomineeKey>,
+}
+
+/// A player's picks in the season with the highest ceremony number.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CurrentBallot {
+    pub ceremony: u32,
+    pub ballot: Ballot,
+}
+
+/// What became of a pick write.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PickWriteOutcome<Refusal> {
+    /// No season is stored, so there is nothing to pick in.
+    NoSeason,
+    /// `decide` refused the write; nothing was written.
+    Refused(Refusal),
+    Written,
+}
+
+/// Each player's picks; a player reaches only their own (spec rules 1.2.6 and 1.6.4).
+pub trait BallotStore: Sync {
+    /// Reads `player`'s picks in the season with the highest ceremony number, as one snapshot;
+    /// `None` when no season is stored.
+    fn read_ballot(&self, player: PlayerId)
+    -> impl Future<Output = Result<Option<CurrentBallot>, StorageError>> + Send;
+
+    /// In one transaction: reads the season with the highest ceremony number with a shared lock on its row and
+    /// hands it to `decide`; when `decide` allows it, sets or clears `player`'s pick and commits.
+    /// An import holds the row's lock while it writes, so the write waits for it, then checks the season the import
+    /// left, and an import waits for the write: what `decide` saw is what holds when the pick is written
+    /// (finding 2.4 of the P4.3 review). A write that took its season while an import of a higher ceremony
+    /// commits lands in the season it checked, as if it had come just before that import.
+    fn write_pick<Refusal: Send>(
+        &self,
+        player: PlayerId,
+        write: &PickWrite,
+        decide: impl FnOnce(&Season) -> Result<(), Refusal> + Send,
+    ) -> impl Future<Output = Result<PickWriteOutcome<Refusal>, StorageError>> + Send;
 }
 
 /// The seasons, written only by the import (spec rule 4.1.3).

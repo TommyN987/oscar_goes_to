@@ -104,7 +104,7 @@ async fn read_stored(
 }
 
 /// Reads the season stored under `ceremony`, `None` when there is none.
-async fn read_season(connection: &mut PgConnection, ceremony: i32) -> Result<Option<Season>, StorageError> {
+pub(super) async fn read_season(connection: &mut PgConnection, ceremony: i32) -> Result<Option<Season>, StorageError> {
     let Some(stored) = sqlx::query!(
         "SELECT lock_at, nominations_on FROM seasons WHERE ceremony = $1",
         ceremony

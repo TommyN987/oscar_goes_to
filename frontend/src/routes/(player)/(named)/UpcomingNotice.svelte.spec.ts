@@ -56,7 +56,7 @@ it('rules 4.1.11 and 4.8.3.2: with a nominations date, the banner gives it and t
 	await expect
 		.element(
 			page.getByText(
-				`Nominations are announced Thursday, January 21, 2027. Picks lock ${lockTime(the99th.lock_at)}.`,
+				`Nominations: Thursday, January 21, 2027. Picks lock ${lockTime(the99th.lock_at)}.`,
 				{ exact: true }
 			)
 		)

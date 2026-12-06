@@ -2,6 +2,7 @@
 //! (spec rules 4.8.8.1, 4.8.8.3, 3.2.5 and 3.3.3, and the removal half of 1.6.7 and 3.5.3).
 
 use adapters::postgres::PostgresStorage;
+use application::account::set_display_name;
 use application::actor::Actor;
 use application::actor::AdminRefusal;
 use application::admin::{
@@ -32,11 +33,18 @@ fn admins() -> AdminEmails {
     AdminEmails::new([format!("{ADMIN}@example.com")])
 }
 
-/// The session of `subject` after signing in on `day`.
+/// The session of `subject` after signing in on `day`. The admin chooses a display name, as an admin without one
+/// may run none of these use cases (plan decision D7); the other players keep Google's name unchosen.
 async fn signed_in(subject: &str, day: i64, storage: &PostgresStorage) -> SessionToken {
-    sign_in(claims(subject), None, storage, &FakeClock::on_day(day))
+    let session = sign_in(claims(subject), None, storage, &FakeClock::on_day(day))
         .await
-        .unwrap()
+        .unwrap();
+    if subject == ADMIN {
+        set_display_name(&actor_of(&session, storage).await, "The Admin", storage)
+            .await
+            .unwrap();
+    }
+    session
 }
 
 /// Who a request carrying `session` acts for, with `admin@example.com` configured as the admin.

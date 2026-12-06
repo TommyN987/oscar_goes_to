@@ -26,7 +26,7 @@ for (const [timezoneId, lockLine] of [
 				page.getByRole('heading', { level: 1, name: 'The nominees aren’t in yet.' })
 			).toBeVisible();
 			await expect(
-				page.getByText(`Nominations are announced Thursday, January 21, 2027. ${lockLine}`, {
+				page.getByText(`Nominations: Thursday, January 21, 2027. ${lockLine}`, {
 					exact: true
 				})
 			).toBeVisible();
@@ -46,7 +46,5 @@ test('rules 4.8.3.3 and 4.1.11: the Upcoming 99th lists its 24 category names, e
 	await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(24);
 	await expect(page.getByRole('main').getByText('Awaiting nominees')).toHaveCount(24);
 	await expect(page.getByRole('main').getByRole('listitem').first()).toContainText('Best Picture');
-	await expect(
-		page.getByText(/^Nominations are announced Thursday, January 21, 2027\./)
-	).toBeVisible();
+	await expect(page.getByText(/^Nominations: Thursday, January 21, 2027\./)).toBeVisible();
 });

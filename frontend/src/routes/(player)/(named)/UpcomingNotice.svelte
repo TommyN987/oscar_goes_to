@@ -27,7 +27,7 @@
 			return { sentence: lockLine, figure: lockDay(season.lock_at) };
 		}
 		return {
-			sentence: `Nominations are announced ${calendarDay(season.nominations_on)}. ${lockLine}`,
+			sentence: `Nominations: ${calendarDay(season.nominations_on)}. ${lockLine}`,
 			figure: calendarDayShort(season.nominations_on)
 		};
 	});

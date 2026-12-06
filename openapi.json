@@ -263,7 +263,7 @@
             }
           },
           "403": {
-            "description": "The player is not the admin (`admin_only`).",
+            "description": "The player is not the admin (`admin_only`), or the admin has not chosen a display name (`display_name_required`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -318,7 +318,7 @@
             }
           },
           "403": {
-            "description": "The player is not the admin (`admin_only`).",
+            "description": "The player is not the admin (`admin_only`), or the admin has not chosen a display name (`display_name_required`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -395,7 +395,7 @@
             }
           },
           "403": {
-            "description": "The request did not come from the app, or the player is not the admin (`admin_only`).",
+            "description": "The request did not come from the app, or the player is not the admin (`admin_only`), or the admin has not chosen a display name (`display_name_required`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -436,6 +436,228 @@
           },
           "415": {
             "description": "The body is not declared as JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The session went past its write limit (`too_many_requests`).",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "Whole seconds until a retry can pass."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ballot": {
+      "get": {
+        "tags": [
+          "ballot"
+        ],
+        "summary": "Get my ballot",
+        "description": "The signed-in player's picks in the current season, in every phase; nobody reads another player's\n(spec rules 1.2.6 and 1.6.4).",
+        "operationId": "get_my_ballot",
+        "responses": {
+          "200": {
+            "description": "The player's picks.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ballot"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request carries no live session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The player has not chosen a display name (`display_name_required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No season is stored yet (`no_season`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ballot/{category}/{kind}": {
+      "put": {
+        "tags": [
+          "ballot"
+        ],
+        "summary": "Set or clear one pick",
+        "description": "Sets the signed-in player's will-win or should-win pick in one category of the current season, replacing the one\nbefore it, or clears it; until the lock, by the server's time (spec rules 1.2.1, 1.2.4, 1.2.5 and 4.2.18).",
+        "operationId": "set_or_clear_pick",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "path",
+            "description": "The category's key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "description": "Which of the category's two picks.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The two questions a player answers per category: who will win, and who should.",
+              "enum": [
+                "will_win",
+                "should_win"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The pick is saved, or cleared."
+          },
+          "400": {
+            "description": "The body cannot be read as this operation's input (`invalid_body`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request carries no live session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request did not come from the app, or the player has not chosen a display name (`display_name_required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No season is stored yet (`no_season`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The picks are locked (`locked`), or the season has no nominees yet (`not_open`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not declared as JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "No such category or kind, or the nominee is not one of the category's (`invalid_pick`). A malformed key or kind is refused before the season is read; a well-formed unknown one after the season's own refusals, such as `locked`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -923,6 +1145,57 @@
           }
         }
       },
+      "Ballot": {
+        "type": "object",
+        "description": "The asking player's picks in the current season.",
+        "required": [
+          "ceremony",
+          "picks"
+        ],
+        "properties": {
+          "ceremony": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The season the picks are in: 99 for the 99th Academy Awards.",
+            "minimum": 0
+          },
+          "picks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoryPicks"
+            },
+            "description": "Each category with a pick, in key order; a category without one is left out."
+          }
+        }
+      },
+      "CategoryPicks": {
+        "type": "object",
+        "description": "One category's picks, by the keys `get_current_season` gives.",
+        "required": [
+          "category",
+          "will_win",
+          "should_win"
+        ],
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "should_win": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The favorite, or null; it may name the same nominee as `will_win` (spec rule 1.2.3)."
+          },
+          "will_win": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The nominee picked to win, or null."
+          }
+        }
+      },
       "DisplayNameInput": {
         "type": "object",
         "description": "The name a player asks to be shown as.",
@@ -962,7 +1235,11 @@
           "player_not_found",
           "too_many_requests",
           "navigation_required",
-          "no_season"
+          "no_season",
+          "display_name_required",
+          "locked",
+          "not_open",
+          "invalid_pick"
         ]
       },
       "Liveness": {
@@ -974,6 +1251,22 @@
           "status": {
             "type": "string",
             "example": "ok"
+          }
+        }
+      },
+      "PickInput": {
+        "type": "object",
+        "description": "The nominee to pick, or null to clear the pick.",
+        "required": [
+          "nominee"
+        ],
+        "properties": {
+          "nominee": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A nominee's key in the category; null clears the pick. It must be present: `{}` is refused, so a client\nclears only by saying so."
           }
         }
       },

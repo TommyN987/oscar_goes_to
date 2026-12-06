@@ -1,5 +1,6 @@
 //! The Postgres adapter: the connection pool, the schema migrations, the reachability check, and storage.
 
+mod ballot;
 mod identity;
 mod season;
 

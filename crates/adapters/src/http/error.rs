@@ -1,13 +1,15 @@
 //! The one JSON shape every API error shares (spec rule 6.4.1).
 
 use application::account::{DeleteAccountError, SetDisplayNameError};
-use application::actor::{AdminRefusal, NotSignedIn};
+use application::actor::{AdminRefusal, NotSignedIn, PlayerRefusal};
 use application::admin::{ListBlockedAccountsError, ListPlayersError, RemovePlayerError};
+use application::ballot::{ReadBallotError, SetPickError};
 use application::session::{SignInError, SignOutError};
 use application::storage::StorageError;
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use domain::ballot::PickRefusal;
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -52,6 +54,15 @@ pub enum ErrorCode {
     NavigationRequired,
     /// No season is stored yet, so there is no current season.
     NoSeason,
+    /// The player has not chosen a display name yet, and may only read who they are, set a name, sign out or
+    /// delete the account (plan decision D7).
+    DisplayNameRequired,
+    /// The season's lock instant has passed, so no pick can change (spec rule 1.2.5).
+    Locked,
+    /// The season has no nominees yet, so there is nothing to pick (spec rule 4.2.18).
+    NotOpen,
+    /// The category is not the season's, or the nominee is not one of that category's (spec rule 1.2.2).
+    InvalidPick,
 }
 
 impl ErrorCode {
@@ -75,6 +86,9 @@ impl ErrorCode {
             Self::TooManyRequests => StatusCode::TOO_MANY_REQUESTS,
             Self::NavigationRequired => StatusCode::FORBIDDEN,
             Self::NoSeason => StatusCode::NOT_FOUND,
+            Self::DisplayNameRequired => StatusCode::FORBIDDEN,
+            Self::Locked | Self::NotOpen => StatusCode::CONFLICT,
+            Self::InvalidPick => StatusCode::UNPROCESSABLE_ENTITY,
         }
     }
 }
@@ -121,6 +135,10 @@ impl ApiError {
             ErrorCode::SignInUnavailable,
             "Sign-in with Google is not set up on this server.",
         )
+    }
+
+    pub fn no_season() -> Self {
+        Self::new(ErrorCode::NoSeason, "No season has been set up yet.")
     }
 
     /// The failure is the server's own, and has been logged where it happened.
@@ -172,6 +190,48 @@ impl From<AdminRefusal> for ApiError {
         match refusal {
             AdminRefusal::NotSignedIn(refusal) => refusal.into(),
             AdminRefusal::NotAdmin => Self::new(ErrorCode::AdminOnly, "Only the admin can do that."),
+            AdminRefusal::DisplayNameRequired => display_name_required(),
+        }
+    }
+}
+
+impl From<PlayerRefusal> for ApiError {
+    fn from(refusal: PlayerRefusal) -> Self {
+        match refusal {
+            PlayerRefusal::NotSignedIn(refusal) => refusal.into(),
+            PlayerRefusal::DisplayNameRequired => display_name_required(),
+        }
+    }
+}
+
+fn display_name_required() -> ApiError {
+    ApiError::new(ErrorCode::DisplayNameRequired, "Choose a display name first.")
+}
+
+impl From<ReadBallotError> for ApiError {
+    fn from(error: ReadBallotError) -> Self {
+        match error {
+            ReadBallotError::NotPlaying(refusal) => refusal.into(),
+            ReadBallotError::NoSeason => Self::no_season(),
+            ReadBallotError::Storage(failure) => failure.into(),
+        }
+    }
+}
+
+/// The ballot page shows the message beside the category whose save failed (spec rule 6.4.2).
+impl From<SetPickError> for ApiError {
+    fn from(error: SetPickError) -> Self {
+        match error {
+            SetPickError::NotPlaying(refusal) => refusal.into(),
+            SetPickError::NoSeason => Self::no_season(),
+            SetPickError::Refused(PickRefusal::Locked) => {
+                Self::new(ErrorCode::Locked, "Picks are locked: the ceremony has begun.")
+            }
+            SetPickError::Refused(PickRefusal::NotOpen) => Self::new(ErrorCode::NotOpen, "The nominees aren’t in yet."),
+            SetPickError::Refused(PickRefusal::NoSuchCategory | PickRefusal::NomineeNotInCategory) => {
+                Self::new(ErrorCode::InvalidPick, "That nominee isn’t in this category.")
+            }
+            SetPickError::Storage(failure) => failure.into(),
         }
     }
 }

@@ -1,8 +1,6 @@
 # Package-1 MUST rules that have no test yet, each with the plan item that will bring one (spec rule 6.6.1).
 # scripts/check-rule-ledger.sh fails when a rule here gains a test, so a line is deleted in the same change
 # as the test arrives. The file is empty at M2.
-1.2.1 P6.1
-1.2.6 P6.1
 1.2.7 P6.3
 1.2.8 P6.2
 1.2.9 P6.3
@@ -14,5 +12,4 @@
 1.3.7 P8.1
 1.4.5 P9.1
 1.5.2 P9.2
-1.6.4 P6.1
 1.6.7 P9.1

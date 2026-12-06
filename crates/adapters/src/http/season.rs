@@ -8,7 +8,7 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 use super::ApiState;
-use super::error::{ApiError, ErrorCode};
+use super::error::ApiError;
 use super::instant::{iso_date, rfc_3339};
 
 /// The current season: its categories and nominees, where it stands, and when picks lock.
@@ -132,6 +132,6 @@ fn lines(lead: Lead, film: &str, nominee: &Nominee) -> (String, Option<String>) 
 pub async fn get_current_season(State(state): State<ApiState>) -> Result<Json<Season>, ApiError> {
     let current = season::current_season(&state.storage, state.clock.as_ref())
         .await?
-        .ok_or_else(|| ApiError::new(ErrorCode::NoSeason, "No season has been set up yet."))?;
+        .ok_or_else(ApiError::no_season)?;
     Ok(Json(Season::try_from(current)?))
 }

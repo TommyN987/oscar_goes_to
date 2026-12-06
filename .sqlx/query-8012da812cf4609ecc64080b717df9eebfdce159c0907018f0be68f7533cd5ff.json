@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT categories.key AS category, picks.kind, nominees.key AS nominee\n             FROM picks\n             JOIN categories ON categories.id = picks.category_id\n             JOIN nominees ON nominees.id = picks.nominee_id\n             WHERE picks.player_id = $1 AND categories.ceremony = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "category",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "categories",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "picks",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "nominee",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nominees",
+            "name": "key"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "8012da812cf4609ecc64080b717df9eebfdce159c0907018f0be68f7533cd5ff"
+}

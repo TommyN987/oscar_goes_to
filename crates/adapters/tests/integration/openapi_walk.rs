@@ -63,7 +63,15 @@ impl Operation {
         !self.method.is_safe()
     }
 
-    /// The request a page of the app would send, with no cookie: a mutation carries `{}`, which every
+    /// The body a page of the app would send: one the operation reads, so only the actor can refuse it.
+    fn body(&self) -> &'static str {
+        match self.id.as_str() {
+            "set_or_clear_pick" => r#"{"nominee":null}"#,
+            _ => "{}",
+        }
+    }
+
+    /// The request a page of the app would send, with no cookie: a mutation carries its body, which the
     /// mutation's guards accept, so the session is the first thing that can refuse it.
     fn request_from(&self, origin: &str, content_type: &str) -> Request<Body> {
         let request = Request::builder().method(self.method.clone()).uri(self.concrete_path());
@@ -71,7 +79,7 @@ impl Operation {
             request
                 .header(ORIGIN, origin)
                 .header(CONTENT_TYPE, content_type)
-                .body(Body::from("{}"))
+                .body(Body::from(self.body()))
                 .unwrap()
         } else {
             request.body(Body::empty()).unwrap()
@@ -245,5 +253,97 @@ async fn rule_3_3_3_every_admin_operation_refuses_a_player(database: PgPool) {
         assert_eq!(response.status(), StatusCode::FORBIDDEN, "`{}`", operation.id);
         assert_eq!(body_json(response).await["code"], "admin_only", "`{}`", operation.id);
         operation.assert_declares(StatusCode::FORBIDDEN);
+    }
+}
+
+/// Plan decision D7: a player without a display name, the admin too, may only read who they are, set a name, sign
+/// out or delete the account; every other operation that needs a session refuses them as `display_name_required`.
+/// Each operation's request is one it accepts, so only the actor can refuse it.
+#[cfg(feature = "fake-identity")]
+#[sqlx::test]
+async fn decision_d7_every_operation_but_the_name_steps_refuses_a_player_without_a_display_name(database: PgPool) {
+    use application::admin_emails::AdminEmails;
+
+    use crate::support::state_with_admins;
+
+    const OPEN_WITHOUT_A_NAME: [&str; 4] = ["who_am_i", "set_display_name", "sign_out", "delete_my_account"];
+    let app = adapters::http::router(
+        None,
+        state_with_admins(database, AdminEmails::new(["admin@example.com"])),
+        adapters::telemetry::Telemetry::disabled(),
+    );
+    let player = crate::fake_sign_in::signed_in_cookie_of(&app, "pat", "Pat on Google").await;
+    let admin = crate::fake_sign_in::signed_in_cookie_of(&app, "admin", "Admin on Google").await;
+    let refusing: Vec<Operation> = operations(&document())
+        .into_iter()
+        .filter(|operation| operation.access != Access::Public && !OPEN_WITHOUT_A_NAME.contains(&operation.id.as_str()))
+        .collect();
+    assert!(refusing.iter().any(|operation| operation.id == "set_or_clear_pick"));
+
+    for operation in &refusing {
+        let cookie = if operation.access == Access::Admin {
+            &admin
+        } else {
+            &player
+        };
+        let mut request = operation.request_from(APP_ORIGIN, "application/json");
+        request
+            .headers_mut()
+            .insert(axum::http::header::COOKIE, cookie.parse().unwrap());
+        let response = send(&app, request).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN, "`{}`", operation.id);
+        assert_eq!(
+            body_json(response).await["code"],
+            "display_name_required",
+            "`{}`",
+            operation.id
+        );
+        operation.assert_declares(StatusCode::FORBIDDEN);
+    }
+}
+
+/// The first half of rules 1.2.6 and 1.6.4, as amended on 2026-12-06: no ballot operation takes a player's ID, in
+/// its path, its query or its body, so nobody can ask for another player's picks. The tests named for those rules in
+/// `ballot.rs` call it beside the second half, that each operation answers with the caller's own picks.
+pub fn assert_no_ballot_operation_takes_a_players_id() {
+    let document = document();
+    let names_a_player = |name: &str| {
+        let name = name.to_lowercase();
+        name.contains("player") || ["id", "subject", "email"].contains(&name.as_str())
+    };
+    let ballot_operations: Vec<&Value> = document["paths"]
+        .as_object()
+        .unwrap()
+        .values()
+        .flat_map(|methods| methods.as_object().unwrap().values())
+        .filter(|operation| {
+            operation["tags"]
+                .as_array()
+                .is_some_and(|tags| tags.contains(&Value::from("ballot")))
+        })
+        .collect();
+    assert_eq!(ballot_operations.len(), 2);
+
+    for operation in ballot_operations {
+        let id = &operation["operationId"];
+        for parameter in operation["parameters"].as_array().cloned().unwrap_or_default() {
+            let name = parameter["name"].as_str().unwrap();
+            assert!(!names_a_player(name), "`{id}` takes the parameter `{name}`");
+        }
+        let body = &operation["requestBody"]["content"]["application/json"]["schema"];
+        let schema = match body["$ref"].as_str() {
+            Some(reference) => {
+                let name = reference.trim_start_matches("#/components/schemas/");
+                &document["components"]["schemas"][name]
+            }
+            None => body,
+        };
+        for name in schema["properties"]
+            .as_object()
+            .map(|properties| properties.keys().cloned().collect::<Vec<_>>())
+            .unwrap_or_default()
+        {
+            assert!(!names_a_player(&name), "`{id}` takes the body field `{name}`");
+        }
     }
 }
