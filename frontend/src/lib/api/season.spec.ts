@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { readCurrentSeason, type Season } from './season.ts';
+import { readCurrentSeason, readCurrentSeasonSettled, type Season } from './season.ts';
 import { answering } from './stub-fetch.ts';
 
 const the99th: Season = {
@@ -29,4 +29,21 @@ it('throws on any other failure', async () => {
 	await expect(
 		readCurrentSeason(answering(404, { code: 'not_found', message: 'No such operation.' }).fetch)
 	).rejects.toThrow();
+});
+
+it('settled: a season, no season and a failure are told apart, and none throws', async () => {
+	expect(await readCurrentSeasonSettled(answering(200, the99th).fetch)).toEqual({
+		season: the99th,
+		seasonFailed: false
+	});
+	expect(
+		await readCurrentSeasonSettled(
+			answering(404, { code: 'no_season', message: 'No season has been set up yet.' }).fetch
+		)
+	).toEqual({ season: null, seasonFailed: false });
+	expect(
+		await readCurrentSeasonSettled(
+			answering(500, { code: 'internal', message: 'The server failed.' }).fetch
+		)
+	).toEqual({ season: null, seasonFailed: true });
 });

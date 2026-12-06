@@ -1,7 +1,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { type Ceremony, ceremonyStart, ceremonyTitle } from './ceremony.ts';
+	import { type Ceremony, ceremonyTitle } from './ceremony.ts';
+	import { ceremonyStart } from './instant.ts';
 
 	/**
 	 * The two-panel layout of sign-in and the name step (spec rules 4.5.1 and 4.5.2): the dark panel, and

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ceremonyName, ceremonyStart, ceremonyTitle } from './ceremony.ts';
+import { ceremonyName, ceremonyTitle } from './ceremony.ts';
 
 it.each([
 	[98, 'The 98th Academy Awards'],
@@ -21,16 +21,4 @@ it.each([
 	[101, '101st Academy Awards']
 ])('ceremony %i is named "%s"', (ceremony, name) => {
 	expect(ceremonyName(ceremony)).toBe(name);
-});
-
-/** Open question O2, decided on 2026-12-05: the date the Academy announces, in Eastern time, wherever the viewer is. */
-it.each([
-	['2027-03-14T23:00:00Z', 'Sunday, March 14, 2027 / 7 PM ET'],
-	['2026-03-15T23:00:00Z', 'Sunday, March 15, 2026 / 7 PM ET'],
-	['2027-03-14T23:30:00Z', 'Sunday, March 14, 2027 / 7:30 PM ET'],
-	// Eastern Standard Time, and a day before the date in UTC.
-	['2027-01-10T00:00:00Z', 'Saturday, January 9, 2027 / 7 PM ET'],
-	['2027-03-14T16:00:00Z', 'Sunday, March 14, 2027 / 12 PM ET']
-])('a lock at %s reads "%s"', (lockAt, start) => {
-	expect(ceremonyStart(lockAt)).toBe(start);
 });

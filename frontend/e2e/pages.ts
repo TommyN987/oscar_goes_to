@@ -12,7 +12,7 @@ export const PAGES: RegisteredPage[] = [
 	{ path: '/sign-in', visitor: 'signed-out', heading: 'The ballot is yours.' },
 	{ path: '/privacy', visitor: 'signed-out', heading: 'What we keep, and who sees it.' },
 	{ path: '/name', visitor: 'nameless', heading: 'What should we call you?' },
-	{ path: '/', visitor: 'named', heading: 'THE GOLD BALLOT' },
+	{ path: '/', visitor: 'named', heading: 'The nominees aren’t in yet.' },
 	{ path: '/settings', visitor: 'named', heading: 'Settings' },
 	{ path: '/admin/players', visitor: 'admin', heading: 'Who’s in the room.' }
 ];
