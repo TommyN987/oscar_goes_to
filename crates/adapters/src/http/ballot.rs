@@ -1,6 +1,8 @@
 //! A player's ballot: get my ballot, and set or clear one pick (spec rules 4.2.18, 1.2.1, 1.2.6 and 1.6.4).
 //! Neither takes a player's ID: each acts for the session's player, the admin too.
 
+use std::fmt;
+
 use application::ballot;
 use application::storage::{CurrentBallot, PickWrite};
 use axum::Json;
@@ -8,6 +10,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use domain::ballot::PickKind as Kind;
 use domain::season::{CategoryKey, NomineeKey};
+use serde::de::{self, Deserializer, Visitor};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -74,10 +77,41 @@ pub enum PickKind {
 pub struct PickInput {
     /// A nominee's key in the category; null clears the pick. It must be present: `{}` is refused, so a client
     /// clears only by saying so.
-    // `deserialize_with` makes serde require the field, which it would otherwise read as null when missing.
-    #[serde(deserialize_with = "Option::deserialize")]
-    #[schema(required = true)]
-    nominee: Option<String>,
+    #[schema(value_type = Option<String>, required = true)]
+    nominee: NomineeChoice,
+}
+
+/// A nominee's key, or null to clear the pick. Its own deserializer reads only what the body holds, so a missing
+/// `nominee` is refused: serde reads a missing field of a type that deserializes as an `Option` as null.
+struct NomineeChoice(Option<String>);
+
+impl<'de> Deserialize<'de> for NomineeChoice {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ChoiceVisitor;
+
+        impl Visitor<'_> for ChoiceVisitor {
+            type Value = NomineeChoice;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                formatter.write_str("a nominee's key, or null")
+            }
+
+            fn visit_unit<E: de::Error>(self) -> Result<NomineeChoice, E> {
+                Ok(NomineeChoice(None))
+            }
+
+            fn visit_none<E: de::Error>(self) -> Result<NomineeChoice, E> {
+                Ok(NomineeChoice(None))
+            }
+
+            fn visit_str<E: de::Error>(self, key: &str) -> Result<NomineeChoice, E> {
+                Ok(NomineeChoice(Some(key.to_owned())))
+            }
+        }
+
+        // `deserialize_any`, not `deserialize_option`: a missing field answers `deserialize_any` with an error.
+        deserializer.deserialize_any(ChoiceVisitor)
+    }
 }
 
 /// Get my ballot
@@ -138,7 +172,7 @@ pub async fn set_or_clear_pick(
     Path((category, kind)): Path<(String, String)>,
     ApiJson(input): ApiJson<PickInput>,
 ) -> Result<StatusCode, ApiError> {
-    let Some(write) = pick_write(&category, &kind, input.nominee.as_deref()) else {
+    let Some(write) = pick_write(&category, &kind, input.nominee.0.as_deref()) else {
         // A malformed key or an unknown kind names no pick. Who is asking is decided first, so a nameless player
         // learns D7's code whatever they sent.
         actor.require_named_player()?;

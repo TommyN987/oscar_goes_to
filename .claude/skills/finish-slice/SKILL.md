@@ -18,7 +18,10 @@ Send each command's output to a file in the scratchpad and read only failures an
    (`sonar analyze agentic` answers 403), so the gate is first seen after a push:
    - `githubactions:S7637`: a workflow action GitHub does not own is pinned to a full commit SHA;
    - `docker:S6505`: a package install in the `Dockerfile` passes `--ignore-scripts`;
-   - `Web:PageWithoutTitleCheck`: an HTML page has a `<title>`.
+   - `Web:PageWithoutTitleCheck`: an HTML page has a `<title>`;
+   - `rust:S9334`: an `Option` field read with `deserialize_with` also has `#[serde(default)]`. Where a body field must
+     be present even when it may be null, give it a type of its own whose deserializer uses `deserialize_any`, as
+     `NomineeChoice` in `http/ballot.rs` does.
 
    Add a rule to this list when SonarQube raises one that is not on it.
 
