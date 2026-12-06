@@ -48,3 +48,22 @@ pub async fn signed_in_cookie_of(app: &Router, subject: &str, google_name: &str)
     let body = json!({ "subject": subject, "email": format!("{subject}@example.com"), "name": google_name });
     cookie_of(&send(app, request.body(Body::from(body.to_string())).unwrap()).await)
 }
+
+/// The cookie of a fresh session for a player who has chosen the display name `display_name`, so every operation
+/// is open to them (plan decision D7).
+pub async fn named_cookie_of(app: &Router, subject: &str, display_name: &str) -> String {
+    let cookie = signed_in_cookie_of(app, subject, &format!("{subject} on Google")).await;
+    let request = Request::put("/api/account/display-name")
+        .header(ORIGIN, APP_ORIGIN)
+        .header(CONTENT_TYPE, "application/json")
+        .header(COOKIE, &cookie)
+        .body(Body::from(json!({ "display_name": display_name }).to_string()))
+        .unwrap();
+    let response = send(app, request).await;
+    assert_eq!(
+        response.status(),
+        axum::http::StatusCode::NO_CONTENT,
+        "the display name is set"
+    );
+    cookie
+}

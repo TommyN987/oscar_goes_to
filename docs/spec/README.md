@@ -175,3 +175,9 @@ Tommy accepted two more on 2026-12-06, before plan item P5.3 was built, after th
   The admin page's join dates show the day in the viewer's zone, and the nominations date is a day as announced, the same everywhere.
 - **4.8.1.1** says the sign-in panel's date is the ceremony's, in Eastern time, as the Academy announces it (open question O2).
   The rule had not said which zone, and rule 6.1.2 would have asked for the viewer's.
+
+Tommy accepted two more on 2026-12-06, before plan item P6.1 was built:
+
+- **1.2.6** is done when no ballot operation takes a player's ID, and each answers with the caller's own picks.
+- **1.6.4** is done when no ballot operation takes a player's ID, and the admin's answers with the admin's own picks.
+  Both had said a request for another player's ballot is refused, but no operation can name another player, so no such request can be made.

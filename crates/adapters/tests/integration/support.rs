@@ -89,6 +89,15 @@ impl FakeClock {
     pub fn go_to_minute(&self, day: i64, minute: i64) {
         *self.0.lock().unwrap() = UtcInstant::from_millis_since_epoch(day * DAY_MILLIS + minute * 60 * 1000);
     }
+
+    /// A clock that shows `instant`, to the millisecond.
+    pub fn at(instant: UtcInstant) -> Self {
+        Self(Mutex::new(instant))
+    }
+
+    pub fn set(&self, instant: UtcInstant) {
+        *self.0.lock().unwrap() = instant;
+    }
 }
 
 impl Clock for FakeClock {

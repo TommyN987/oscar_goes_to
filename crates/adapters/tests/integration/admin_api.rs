@@ -10,7 +10,7 @@ use axum::http::{Request, Response, StatusCode};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::fake_sign_in::{FAKE_SIGN_IN, signed_in_cookie_of};
+use crate::fake_sign_in::{FAKE_SIGN_IN, named_cookie_of, signed_in_cookie_of};
 use crate::support::{APP_ORIGIN, body_json, send, state_with_admins};
 
 const PLAYERS: &str = "/api/admin/players";
@@ -56,7 +56,7 @@ async fn listed(app: &Router, admin: &str, email: &str) -> Option<Value> {
 #[sqlx::test]
 async fn the_admin_lists_every_player_with_name_email_and_join_instant(database: PgPool) {
     let app = app_with_an_admin(database);
-    let admin = signed_in_cookie_of(&app, "admin", "Admin on Google").await;
+    let admin = named_cookie_of(&app, "admin", "The Admin").await;
     signed_in_cookie_of(&app, "pat", "Pat on Google").await;
 
     let response = list(&app, &admin).await;
@@ -81,7 +81,7 @@ async fn the_admin_lists_every_player_with_name_email_and_join_instant(database:
 #[sqlx::test]
 async fn the_admin_removes_a_player_whose_session_then_ends_and_whose_sign_in_is_refused(database: PgPool) {
     let app = app_with_an_admin(database);
-    let admin = signed_in_cookie_of(&app, "admin", "Admin").await;
+    let admin = named_cookie_of(&app, "admin", "The Admin").await;
     let pat = signed_in_cookie_of(&app, "pat", "Pat").await;
     let pat_id = listed(&app, &admin, "pat@example.com").await.unwrap()["id"].clone();
 
@@ -116,7 +116,7 @@ async fn the_admin_removes_a_player_whose_session_then_ends_and_whose_sign_in_is
 #[sqlx::test]
 async fn the_admin_removing_themself_is_refused(database: PgPool) {
     let app = app_with_an_admin(database);
-    let admin = signed_in_cookie_of(&app, "admin", "Admin").await;
+    let admin = named_cookie_of(&app, "admin", "The Admin").await;
     let own_id = listed(&app, &admin, "admin@example.com").await.unwrap()["id"].clone();
 
     let response = remove(&app, &admin, &own_id).await;
@@ -128,7 +128,7 @@ async fn the_admin_removing_themself_is_refused(database: PgPool) {
 #[sqlx::test]
 async fn removing_a_player_who_is_gone_answers_not_found(database: PgPool) {
     let app = app_with_an_admin(database);
-    let admin = signed_in_cookie_of(&app, "admin", "Admin").await;
+    let admin = named_cookie_of(&app, "admin", "The Admin").await;
 
     let gone = remove(&app, &admin, &json!(999_999)).await;
     let not_a_number = remove(&app, &admin, &json!("pat")).await;
@@ -142,7 +142,7 @@ async fn removing_a_player_who_is_gone_answers_not_found(database: PgPool) {
 #[sqlx::test]
 async fn a_player_is_refused_both_operations_as_not_the_admin(database: PgPool) {
     let app = app_with_an_admin(database);
-    let admin = signed_in_cookie_of(&app, "admin", "Admin").await;
+    let admin = named_cookie_of(&app, "admin", "The Admin").await;
     let pat = signed_in_cookie_of(&app, "pat", "Pat").await;
     let admin_id = listed(&app, &admin, "admin@example.com").await.unwrap()["id"].clone();
 
@@ -162,7 +162,7 @@ async fn a_player_is_refused_both_operations_as_not_the_admin(database: PgPool) 
 #[sqlx::test]
 async fn the_admin_lists_each_blocked_account_with_its_email_and_removal_instant(database: PgPool) {
     let app = app_with_an_admin(database);
-    let admin = signed_in_cookie_of(&app, "admin", "Admin").await;
+    let admin = named_cookie_of(&app, "admin", "The Admin").await;
     signed_in_cookie_of(&app, "pat", "Pat").await;
     let pat_id = listed(&app, &admin, "pat@example.com").await.unwrap()["id"].clone();
     remove(&app, &admin, &pat_id).await;

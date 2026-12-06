@@ -13,6 +13,9 @@ mod account_api;
 mod admin;
 #[cfg(feature = "fake-identity")]
 mod admin_api;
+mod ballot;
+#[cfg(feature = "fake-identity")]
+mod ballot_api;
 mod current_season;
 #[cfg(feature = "fake-identity")]
 mod fake_sign_in;

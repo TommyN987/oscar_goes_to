@@ -109,6 +109,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ballot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get my ballot
+         * @description The signed-in player's picks in the current season, in every phase; nobody reads another player's
+         *     (spec rules 1.2.6 and 1.6.4).
+         */
+        get: operations["get_my_ballot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ballot/{category}/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or clear one pick
+         * @description Sets the signed-in player's will-win or should-win pick in one category of the current season, replacing the one
+         *     before it, or clears it; until the lock, by the server's time (spec rules 1.2.1, 1.2.4, 1.2.5 and 4.2.18).
+         */
+        put: operations["set_or_clear_pick"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -284,6 +326,24 @@ export interface components {
             code: components["schemas"]["ErrorCode"];
             message: string;
         };
+        /** @description The asking player's picks in the current season. */
+        Ballot: {
+            /**
+             * Format: int32
+             * @description The season the picks are in: 99 for the 99th Academy Awards.
+             */
+            ceremony: number;
+            /** @description Each category with a pick, in key order; a category without one is left out. */
+            picks: components["schemas"]["CategoryPicks"][];
+        };
+        /** @description One category's picks, by the keys `get_current_season` gives. */
+        CategoryPicks: {
+            category: string;
+            /** @description The favorite, or null; it may name the same nominee as `will_win` (spec rule 1.2.3). */
+            should_win: string | null;
+            /** @description The nominee picked to win, or null. */
+            will_win: string | null;
+        };
         /** @description The name a player asks to be shown as. */
         DisplayNameInput: {
             /** @description 1 to 40 characters, without control characters; surrounding whitespace is dropped. */
@@ -298,10 +358,18 @@ export interface components {
          * @description A stable, machine-readable error code. Clients branch on it, so a code is never renamed.
          * @enum {string}
          */
-        ErrorCode: "not_found" | "payload_too_large" | "database_unavailable" | "not_signed_in" | "session_ended" | "internal" | "origin_refused" | "json_required" | "invalid_body" | "method_not_allowed" | "sign_in_unavailable" | "display_name_taken" | "display_name_invalid" | "admin_only" | "cannot_remove_yourself" | "player_not_found" | "too_many_requests" | "navigation_required" | "no_season";
+        ErrorCode: "not_found" | "payload_too_large" | "database_unavailable" | "not_signed_in" | "session_ended" | "internal" | "origin_refused" | "json_required" | "invalid_body" | "method_not_allowed" | "sign_in_unavailable" | "display_name_taken" | "display_name_invalid" | "admin_only" | "cannot_remove_yourself" | "player_not_found" | "too_many_requests" | "navigation_required" | "no_season" | "display_name_required" | "locked" | "not_open" | "invalid_pick";
         Liveness: {
             /** @example ok */
             status: string;
+        };
+        /** @description The nominee to pick, or null to clear the pick. */
+        PickInput: {
+            /**
+             * @description A nominee's key in the category; null clears the pick. It must be present: `{}` is refused, so a client
+             *     clears only by saying so.
+             */
+            nominee: string | null;
         };
         /** @description The current season: its categories and nominees, where it stands, and when picks lock. */
         Season: {
@@ -574,7 +642,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description The player is not the admin (`admin_only`). */
+            /** @description The player is not the admin (`admin_only`), or the admin has not chosen a display name (`display_name_required`). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -621,7 +689,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description The player is not the admin (`admin_only`). */
+            /** @description The player is not the admin (`admin_only`), or the admin has not chosen a display name (`display_name_required`). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -682,7 +750,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description The request did not come from the app, or the player is not the admin (`admin_only`). */
+            /** @description The request did not come from the app, or the player is not the admin (`admin_only`), or the admin has not chosen a display name (`display_name_required`). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -720,6 +788,181 @@ export interface operations {
             };
             /** @description The body is not declared as JSON. */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The session went past its write limit (`too_many_requests`). */
+            429: {
+                headers: {
+                    /** @description Whole seconds until a retry can pass. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The server failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_my_ballot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The player's picks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ballot"];
+                };
+            };
+            /** @description The request carries no live session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The player has not chosen a display name (`display_name_required`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No season is stored yet (`no_season`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The server failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    set_or_clear_pick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The category's key. */
+                category: string;
+                /** @description Which of the category's two picks. */
+                kind: "will_win" | "should_win";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickInput"];
+            };
+        };
+        responses: {
+            /** @description The pick is saved, or cleared. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body cannot be read as this operation's input (`invalid_body`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The request carries no live session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The request did not come from the app, or the player has not chosen a display name (`display_name_required`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No season is stored yet (`no_season`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The picks are locked (`locked`), or the season has no nominees yet (`not_open`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The body is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The body is not declared as JSON. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such category or kind, or the nominee is not one of the category's (`invalid_pick`). A malformed key or kind is refused before the season is read; a well-formed unknown one after the season's own refusals, such as `locked`. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

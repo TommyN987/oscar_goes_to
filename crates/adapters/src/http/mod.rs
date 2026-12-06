@@ -2,6 +2,7 @@
 
 mod account;
 mod admin;
+mod ballot;
 mod body_limit;
 mod cookies;
 mod ended_session;
@@ -106,6 +107,8 @@ fn api() -> OpenApiRouter<ApiState> {
         .routes(routes!(admin::list_players))
         .routes(routes!(admin::remove_player))
         .routes(routes!(admin::list_blocked_accounts))
+        .routes(routes!(ballot::get_my_ballot))
+        .routes(routes!(ballot::set_or_clear_pick))
         .routes(routes!(sign_in::start_sign_in))
         .routes(routes!(sign_in::sign_in_callback))
         .fallback(error::unknown_operation);

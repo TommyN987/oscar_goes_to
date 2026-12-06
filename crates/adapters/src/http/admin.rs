@@ -74,7 +74,7 @@ impl TryFrom<BlockedAccount> for AdminBlockedAccount {
     responses(
         (status = OK, description = "Every player, newest first.", body = Vec<AdminPlayer>),
         (status = UNAUTHORIZED, description = "The request carries no live session.", body = ApiError),
-        (status = FORBIDDEN, description = "The player is not the admin (`admin_only`).", body = ApiError),
+        (status = FORBIDDEN, description = "The player is not the admin (`admin_only`), or the admin has not chosen a display name (`display_name_required`).", body = ApiError),
         (status = INTERNAL_SERVER_ERROR, description = "The server failed.", body = ApiError),
     )
 )]
@@ -106,7 +106,7 @@ pub async fn list_players(
         (status = NO_CONTENT, description = "The player is removed, and their Google account blocked."),
         (status = BAD_REQUEST, description = "The body cannot be read as this operation's input.", body = ApiError),
         (status = UNAUTHORIZED, description = "The request carries no live session.", body = ApiError),
-        (status = FORBIDDEN, description = "The request did not come from the app, or the player is not the admin (`admin_only`).", body = ApiError),
+        (status = FORBIDDEN, description = "The request did not come from the app, or the player is not the admin (`admin_only`), or the admin has not chosen a display name (`display_name_required`).", body = ApiError),
         (status = NOT_FOUND, description = "No player has this ID (`player_not_found`).", body = ApiError),
         (status = CONFLICT, description = "The admin cannot remove themself (`cannot_remove_yourself`).", body = ApiError),
         (status = PAYLOAD_TOO_LARGE, description = "The body is too large.", body = ApiError),
@@ -143,7 +143,7 @@ pub async fn remove_player(
     responses(
         (status = OK, description = "Every blocked account, the most recently removed first.", body = Vec<AdminBlockedAccount>),
         (status = UNAUTHORIZED, description = "The request carries no live session.", body = ApiError),
-        (status = FORBIDDEN, description = "The player is not the admin (`admin_only`).", body = ApiError),
+        (status = FORBIDDEN, description = "The player is not the admin (`admin_only`), or the admin has not chosen a display name (`display_name_required`).", body = ApiError),
         (status = INTERNAL_SERVER_ERROR, description = "The server failed.", body = ApiError),
     )
 )]

@@ -29,7 +29,7 @@ The others gain their test in the slice that builds them, by M2.
 | 1.2.3 | MUST | The two picks are independent and may name the same nominee | All four set/unset combinations are accepted | F, C |
 | 1.2.4 | MUST | While Open, a player may set, change or clear any pick | All three succeed before lock | F, C |
 | 1.2.5 | MUST | The server refuses any pick write at or after the lock instant, by server time | With a fake clock, a write 1 ms before lock succeeds and one at lock returns a distinct "locked" outcome | F, D |
-| 1.2.6 | MUST | A player can read only their own picks, in every phase | A request for another player's ballot is refused | F |
+| 1.2.6 | MUST | A player can read only their own picks, in every phase | No ballot operation takes a player's ID, and each answers with the caller's own picks | F |
 | 1.2.7 | MUST | Each pick saves on selection, with no save button | A selected nominee survives a reload with no further action | U |
 | 1.2.8 | MUST | Two quick selections in one category resolve to the last one | A component test with reordered responses ends on the last press | D |
 | 1.2.9 | MUST | The ballot shows "N of 24 picked" and the lock time in the viewer's time zone | Both render from server data | C |
@@ -76,7 +76,7 @@ The others gain their test in the slice that builds them, by M2.
 | 1.6.1 | MUST | A player is keyed by Google's subject ID, and sign-in requires a verified email | A token with an unverified email is refused | D, R |
 | 1.6.2 | MUST | The display name is prefilled from the Google name, editable, 1–40 characters, unique ignoring case | A duplicate differing only in case is refused | C |
 | 1.6.3 | MUST | Admins are set by configuration, not through the UI | Admin rights follow configuration on the deploy that carries it | C, U |
-| 1.6.4 | MUST | The admin plays too, and the app shows them no one else's picks | The admin's requests for other ballots are refused | F, C |
+| 1.6.4 | MUST | The admin plays too, and the app shows them no one else's picks | No ballot operation takes a player's ID, and the admin's answers with the admin's own picks | F, C |
 | 1.6.5 | MUST | Accounts persist across seasons | A player from season one signs in to season two with the same account | F |
 | 1.6.6 | MUST | A player can delete their account and picks | After deletion, no row references the player | U |
 | 1.6.7 | MUST | The admin can remove a player, and removal blocks that Google account | A removed player vanishes from the leaderboard, and their next sign-in is refused | U |

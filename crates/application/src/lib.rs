@@ -7,6 +7,7 @@ pub mod account;
 pub mod actor;
 pub mod admin;
 pub mod admin_emails;
+pub mod ballot;
 pub mod clock;
 pub mod season;
 pub mod season_import;

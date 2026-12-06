@@ -16,7 +16,9 @@ paths:
   The ports are clock, results source and storage. Clock and storage exist; the results source arrives with its first caller.
   Sign-in has no port (D20): the callback hands the Google adapter's claims to the sign-in use case, and its tests run
   the in-process issuer of `tests/integration/test_issuer.rs`.
-- Authorization lives in the use cases, through an actor value.
+- Authorization lives in the use cases, through an actor value. The use case of every operation that needs a session starts at
+  `require_named_player` or `require_admin`, which refuse a player without a display name (plan decision D7); only who am I,
+  set display name, sign out and delete my account start at `require_player`. The walk in `openapi_walk.rs` checks every operation.
   The HTTP adapter only turns the session cookie into an `Actor`; a request without a live session is `Actor::Anonymous`,
   and the use case refuses it.
   One exception (D23): a mutation takes `SignedInActor` before its body, so a missing session answers 401 before a malformed body answers 400.
@@ -41,6 +43,9 @@ paths:
 - The current season is read by `application/src/season.rs` through `SeasonStore::read_season_with_highest_ceremony`, in one snapshot.
   It shares `read_season` in `postgres/season.rs` with the import, which takes its locks first.
   The HTTP adapter composes a nominee's two lines (spec rule 4.1.12); the domain only knows what a category leads with.
+- A player's picks are read and written through `BallotStore`, and only ever the caller's own: no operation takes a player's ID (spec rules 1.2.6 and 1.6.4).
+  `write_pick` takes a share lock on the season's row and hands the season to the use case's check inside its transaction,
+  so a pick never commits against a lock instant an import has moved (finding 2.4 of the P4.3 review).
 - Scores are derived on every read and never stored.
 
 ## Errors
