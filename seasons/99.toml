@@ -3,6 +3,7 @@
 
 ceremony = 99
 lock = 2027-03-14T19:00:00-04:00    # the ceremony's published start: 7 p.m. Eastern, which is EDT that day
+nominations_on = 2027-01-21         # shown on the Upcoming notice (spec rule 4.1.11)
 
 [[categories]]
 key = "best-picture"

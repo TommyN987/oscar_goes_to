@@ -8,6 +8,7 @@ use domain::seed_diff::{NomineeUse, Usage};
 use sqlx::{PgConnection, Postgres, Transaction};
 
 use super::{PostgresStorage, instant, storage_error, timestamp};
+use crate::calendar_date::{calendar_date, date};
 
 impl SeasonStore for PostgresStorage {
     #[tracing::instrument(
@@ -104,10 +105,13 @@ async fn read_stored(
 
 /// Reads the season stored under `ceremony`, `None` when there is none.
 async fn read_season(connection: &mut PgConnection, ceremony: i32) -> Result<Option<Season>, StorageError> {
-    let Some(lock_at) = sqlx::query_scalar!("SELECT lock_at FROM seasons WHERE ceremony = $1", ceremony)
-        .fetch_optional(&mut *connection)
-        .await
-        .map_err(storage_error)?
+    let Some(stored) = sqlx::query!(
+        "SELECT lock_at, nominations_on FROM seasons WHERE ceremony = $1",
+        ceremony
+    )
+    .fetch_optional(&mut *connection)
+    .await
+    .map_err(storage_error)?
     else {
         return Ok(None);
     };
@@ -171,8 +175,8 @@ async fn read_season(connection: &mut PgConnection, ceremony: i32) -> Result<Opt
         });
     }
     let ceremony_number = u32::try_from(ceremony).map_err(storage_error)?;
-    Season::new(ceremony_number, instant(lock_at)?, films, categories)
-        .map(Some)
+    Season::new(ceremony_number, instant(stored.lock_at)?, films, categories)
+        .map(|season| Some(season.with_nominations_on(stored.nominations_on.map(calendar_date))))
         .map_err(storage_error)
 }
 
@@ -271,11 +275,16 @@ async fn write_season(
     season: &Season,
 ) -> Result<(), StorageError> {
     let lock_at = timestamp(season.lock_instant())?;
+    let nominations_on = season
+        .nominations_on()
+        .map(|day| date(day).ok_or_else(|| storage_error("a nominations date outside the calendar")))
+        .transpose()?;
     sqlx::query!(
-        "INSERT INTO seasons (ceremony, lock_at) VALUES ($1, $2)
-         ON CONFLICT (ceremony) DO UPDATE SET lock_at = EXCLUDED.lock_at",
+        "INSERT INTO seasons (ceremony, lock_at, nominations_on) VALUES ($1, $2, $3)
+         ON CONFLICT (ceremony) DO UPDATE SET lock_at = EXCLUDED.lock_at, nominations_on = EXCLUDED.nominations_on",
         ceremony,
-        lock_at
+        lock_at,
+        nominations_on
     )
     .execute(&mut **transaction)
     .await

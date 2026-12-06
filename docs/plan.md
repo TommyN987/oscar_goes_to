@@ -203,6 +203,13 @@ Needs P2.5 and P1.2.
     A nominee carries a credit in acting, directing, the screenplays, score, song (its writers) and international feature (its country);
     elsewhere the names are left out, as rule 4.1.1's notes say for the crafts.
 - P4.2 adds a folder check to `scripts/check-architecture.sh`: `frontend/`, `seasons/` and `docs/` at the root, the folders rule 2.1.1 names.
+- P5.3's choices, with Tommy's approval on 2026-12-06:
+  - the nominations date is a calendar date, `nominations_on = 2027-01-21` in the season file, a `CalendarDate` in the domain,
+    counted in days as `UtcInstant` counts milliseconds, so the domain still needs no calendar; it is only shown;
+  - an import reports a new date with the old one, and a new season's report gives it beside the lock;
+  - the 98th fixture carries none, as its date is not checked against a source;
+  - the notice's banner gives the date before the lock line, and its figure becomes that day; the category list follows it;
+  - rules 6.1.2 and 4.8.1.1 are amended (`spec/README.md`), settling findings 1.1 and 1.2 of the P5.2 review.
 - P5.2's choices, with Tommy's approval on 2026-12-06:
   - an instant names its zone in full, in the viewer's zone: "Monday, March 15, 2027 at 12:00 AM Central European Standard Time";
     US English would abbreviate only American zones. The sign-in panel keeps the ceremony's Eastern time (O2);

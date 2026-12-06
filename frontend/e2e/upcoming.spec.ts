@@ -1,8 +1,8 @@
 import { chooseName, expect, newAccount, signIn, test } from './support.ts';
 
 /**
- * Rule 6.1.2: one lock, seen from two browser time zones. The run seeds the 99th without nominees
- * (`scripts/e2e.sh`), so home shows the Upcoming notice with its lock line.
+ * Rule 6.1.2: one lock, seen from two browser time zones, and one nominations day, the same in both.
+ * The run seeds the 99th without nominees (`scripts/e2e.sh`), so home shows the Upcoming notice.
  */
 for (const [timezoneId, lockLine] of [
 	['America/Los_Angeles', 'Picks lock Sunday, March 14, 2027 at 4:00 PM Pacific Daylight Time.'],
@@ -25,7 +25,28 @@ for (const [timezoneId, lockLine] of [
 			await expect(
 				page.getByRole('heading', { level: 1, name: 'The nominees aren’t in yet.' })
 			).toBeVisible();
-			await expect(page.getByText(lockLine, { exact: true })).toBeVisible();
+			await expect(
+				page.getByText(`Nominations are announced Thursday, January 21, 2027. ${lockLine}`, {
+					exact: true
+				})
+			).toBeVisible();
 		});
 	});
 }
+
+test('rules 4.8.3.3 and 4.1.11: the Upcoming 99th lists its 24 category names, each awaiting nominees, and gives its nominations date', async ({
+	page
+}) => {
+	const account = newAccount();
+	await signIn(page, account);
+	await chooseName(page, account.googleName);
+	await page.goto('/');
+
+	await expect(page.getByText('24 categories', { exact: true })).toBeVisible();
+	await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(24);
+	await expect(page.getByRole('main').getByText('Awaiting nominees')).toHaveCount(24);
+	await expect(page.getByRole('main').getByRole('listitem').first()).toContainText('Best Picture');
+	await expect(
+		page.getByText(/^Nominations are announced Thursday, January 21, 2027\./)
+	).toBeVisible();
+});

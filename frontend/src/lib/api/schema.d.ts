@@ -317,6 +317,12 @@ export interface components {
              * @description When picks lock, at the ceremony's start, in RFC 3339, UTC.
              */
             lock_at: string;
+            /**
+             * Format: date
+             * @description The day the nominations are announced, as the Academy gives it, in ISO 8601; null until the season file
+             *     carries it (spec rule 4.1.11).
+             */
+            nominations_on: string | null;
             phase: components["schemas"]["SeasonPhase"];
         };
         SeasonCategory: {

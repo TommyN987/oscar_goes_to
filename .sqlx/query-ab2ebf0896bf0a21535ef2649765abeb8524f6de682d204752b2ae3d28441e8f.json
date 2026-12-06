@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO seasons (ceremony, lock_at, nominations_on) VALUES ($1, $2, $3)\n         ON CONFLICT (ceremony) DO UPDATE SET lock_at = EXCLUDED.lock_at, nominations_on = EXCLUDED.nominations_on",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Timestamptz",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ab2ebf0896bf0a21535ef2649765abeb8524f6de682d204752b2ae3d28441e8f"
+}

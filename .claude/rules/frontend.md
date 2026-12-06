@@ -26,9 +26,10 @@ paths:
   sign-in and the name step, do not, and their closing line is their footer. A page brings its own `<main>`.
 - The navigation links a game page through `routes/navigation.ts`; a page slice adds its link there with its page.
 - A page that needs the season throws a 500 when the root layout's `seasonFailed` is set; a page that only decorates with it renders without it.
-- An instant is shown through `lib/ui/instant.ts`, in the viewer's zone, named in full (spec rule 6.1.2).
-  The sign-in panel's ceremony date is in Eastern time as the Academy announces it (open question O2), through `ceremonyStart` there.
-  The admin page's join and removal dates are not yet in it; see finding 1.1 of the P5.2 review.
+- An instant with its time of day is shown through `lib/ui/instant.ts`, in the viewer's zone, named in full (spec rule 6.1.2);
+  the sign-in panel's ceremony date is in Eastern time, through `ceremonyStart` there (spec rule 4.8.1.1).
+  A date without a time of day names no zone: a calendar date, such as the nominations date, through `lib/ui/calendar-date.ts`,
+  is the same day everywhere.
 - Components live beside their route. `src/lib` holds only `api`, `session` and `ui`; a component moves to `lib/ui` when a second route needs it.
 - Only `src/lib/api` holds the API client instance; everything else imports its operation functions. ESLint enforces this.
   Generated types may be imported anywhere.

@@ -168,3 +168,10 @@ Tommy accepted one more on 2026-12-06, before plan item P5.1 was built:
 
 - **4.8.3.4** is done when no game link appears, and the wordmark, the season label and the name menu do.
   It had said only the wordmark and the name menu appear, but rule 4.7.4 and the frame put the season's label in the navigation too.
+
+Tommy accepted two more on 2026-12-06, before plan item P5.3 was built, after the review of P5.2:
+
+- **6.1.2** lets a date shown without a time of day name no zone: a zone name explains a time, not a day.
+  The admin page's join dates show the day in the viewer's zone, and the nominations date is a day as announced, the same everywhere.
+- **4.8.1.1** says the sign-in panel's date is the ceremony's, in Eastern time, as the Academy announces it (open question O2).
+  The rule had not said which zone, and rule 6.1.2 would have asked for the viewer's.

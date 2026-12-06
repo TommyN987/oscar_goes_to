@@ -10,7 +10,7 @@ Done when each feature slice cites the bars it meets.
 | # | Level | Requirement | Done when | Source |
 |---|---|---|---|---|
 | 6.1.1 | MUST | All UI text is English | No other language appears in the source strings | U |
-| 6.1.2 | MUST | Instants show in the viewer's time zone with the zone named, the lock line adds the weekday, and instants travel as UTC | A test in two browser time zones shows two local times for one lock | C, U |
+| 6.1.2 | MUST | Instants show in the viewer's time zone with the zone named, the lock line adds the weekday, and instants travel as UTC; a date shown without a time of day names no zone | A test in two browser time zones shows two local times for one lock | C, U |
 | 6.1.3 | WONT | A translation framework | No such dependency exists | F |
 
 ## 6.2 Devices
