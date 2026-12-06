@@ -24,6 +24,8 @@ RUN cargo build --release --locked --bin gold-ballot ${CARGO_FEATURES:+--feature
 FROM gcr.io/distroless/cc-debian13:nonroot
 COPY --from=binary /build/target/release/gold-ballot /app/gold-ballot
 COPY --from=spa /build/frontend/build /app/spa
+# The season files, which the import job reads from the image built with them (spec rule 4.1.8).
+COPY seasons/ /app/seasons/
 ENV SPA_DIR=/app/spa
 # Cloud Run and Render override PORT; this default serves a plain `docker run`.
 ENV PORT=8080

@@ -23,6 +23,8 @@ test_image := "gold-ballot-test"
 service := "gold-ballot"
 region := "europe-west1"
 runtime_account := "gold-ballot-run"
+# The Cloud Run job that imports a season into the production database (spec rule 4.1.8).
+import_job := "gold-ballot-import"
 # The service's primary URL, which gcloud reports as `status.url`. Cloud Run also answers on a second URL,
 # from which every mutation is refused (spec rule 3.2.6). Plan item P7.1 replaces it with the domain.
 canonical_origin := "https://gold-ballot-fb6vzzp42a-ew.a.run.app"
@@ -186,19 +188,14 @@ require-digest image_ref:
 deploy image_ref: (require-digest image_ref)
     #!/usr/bin/env bash
     set -euo pipefail
-    # `name:version`, or a failed recipe: an assignment fails under `set -e` where a substitution in an argument would not.
-    pinned() {
-        local version
-        version=$(gcloud secrets versions describe latest --secret="$1" --format='value(name.basename())')
-        [[ "$version" =~ ^[0-9]+$ ]] || { echo "No readable version of the secret $1." >&2; exit 1; }
-        printf '%s:%s' "$1" "$version"
-    }
+    # Each is `name:version`, or a failed recipe: an assignment fails under `set -e` where a substitution in an
+    # argument would not.
     project=$(gcloud config get-value project)
-    database_url=$(pinned {{ database_url_secret }})
-    otlp_endpoint=$(pinned {{ otlp_endpoint_secret }})
-    otlp_headers=$(pinned {{ otlp_headers_secret }})
-    google_client_secret=$(pinned {{ google_client_secret_secret }})
-    admin_emails=$(pinned {{ admin_emails_secret }})
+    database_url=$(scripts/pinned-secret.sh {{ database_url_secret }})
+    otlp_endpoint=$(scripts/pinned-secret.sh {{ otlp_endpoint_secret }})
+    otlp_headers=$(scripts/pinned-secret.sh {{ otlp_headers_secret }})
+    google_client_secret=$(scripts/pinned-secret.sh {{ google_client_secret_secret }})
+    admin_emails=$(scripts/pinned-secret.sh {{ admin_emails_secret }})
     gcloud run deploy {{ service }} \
         --image="$1" \
         --region={{ region }} \
@@ -212,6 +209,15 @@ deploy image_ref: (require-digest image_ref)
         --set-secrets=DATABASE_URL="$database_url",OTEL_EXPORTER_OTLP_ENDPOINT="$otlp_endpoint",OTEL_EXPORTER_OTLP_HEADERS="$otlp_headers",GOOGLE_CLIENT_SECRET="$google_client_secret",ADMIN_EMAILS="$admin_emails" \
         --quiet
     gcloud run services update-traffic {{ service }} --region={{ region }} --to-latest --quiet
+
+# Import `seasons/<ceremony>.toml` into the production database, as the Cloud Run job `import_job` on an image already in
+# the registry, by its digest, and print the job's report: a dry run, `--apply`, or `--apply --force` (spec rule 4.1.8).
+# The job reads the database URL from Secret Manager, pinned as the service's is. It never touches the service, so it
+# needs no deploy and runs in the ceremony-week freeze (spec rule 4.1.9).
+[positional-arguments]
+import-production image_ref ceremony *mode: (require-digest image_ref)
+    IMPORT_JOB={{ import_job }} REGION={{ region }} RUNTIME_ACCOUNT={{ runtime_account }} \
+        DATABASE_URL_SECRET={{ database_url_secret }} scripts/import-production.sh "$@"
 
 # Send all traffic to the revision created before the one now serving.
 rollback:

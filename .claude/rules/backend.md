@@ -36,6 +36,7 @@ paths:
   Every file in `seasons/` is parsed by a test. The fixture season, the real 98th, is `tests/fixtures/98.toml`; it is never put in `seasons/`.
 - The season import is a command of the binary, `import_command.rs`, and the use case `application/src/season_import.rs`.
   No route reaches it (spec rule 3.3.5); `scripts/check-architecture.sh` fails if `http/` names it.
+  It does not migrate, and refuses a database whose applied migrations are not exactly its build's (`postgres::unmatched_migrations`).
   `SeasonStore::import_season` hands the stored season to the use case's decision inside its transaction, so what is checked is what is written.
 - The current season is read by `application/src/season.rs` through `SeasonStore::read_season_with_highest_ceremony`, in one snapshot.
   It shares `read_season` in `postgres/season.rs` with the import, which takes its locks first.

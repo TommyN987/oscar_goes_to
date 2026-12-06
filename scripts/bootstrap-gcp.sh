@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# One-time Google Cloud setup for keyless deploys from GitHub Actions (spec rules 2.5.1 and 2.5.2).
+# One-time Google Cloud setup for keyless deploys and season imports from GitHub Actions (spec rules 2.5.1, 2.5.2
+# and 4.1.8).
 # Run it as an owner of the project gcloud is configured for. Re-running it is safe.
 set -euo pipefail
 
@@ -44,7 +45,7 @@ gcloud services enable \
     sts.googleapis.com \
     secretmanager.googleapis.com
 
-echo "Creating the image repository, which keeps only the newest $IMAGES_KEPT images to stay in the free tier."
+echo "Creating the image repository, which keeps only the newest $IMAGES_KEPT images of each package, to stay in the free tier."
 exists gcloud artifacts repositories describe "$IMAGE_REPOSITORY" --location="$REGION" ||
     gcloud artifacts repositories create "$IMAGE_REPOSITORY" \
         --repository-format=docker \
@@ -74,6 +75,11 @@ bind gcloud projects add-iam-policy-binding "$project" \
     --member="serviceAccount:$deploy_email" --role=roles/run.developer --condition=None
 bind gcloud iam service-accounts add-iam-policy-binding "$runtime_email" \
     --member="serviceAccount:$deploy_email" --role=roles/iam.serviceAccountUser
+# The import runs as a Cloud Run job, which `roles/run.developer` already lets it create and execute; the workflow
+# prints the job's report from Cloud Logging. The role reads every log of the project.
+echo "Letting the deploy account read the import job's report."
+bind gcloud projects add-iam-policy-binding "$project" \
+    --member="serviceAccount:$deploy_email" --role=roles/logging.viewer --condition=None
 
 # Prints the value of a variable from the environment or, failing that, from .env.
 setting() {

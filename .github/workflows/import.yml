@@ -1,0 +1,118 @@
+name: Import a season
+
+# Imports seasons/<ceremony>.toml into the production database as a Cloud Run job, from the image built here: first a
+# dry run, whose report the log shows, then the apply, which waits for Tommy's approval of the environment
+# `production-import` (spec rule 4.1.8). The database URL never leaves Secret Manager.
+# It never deploys the service and ignores the ceremony-week freeze, so a lock-instant change reaches production
+# during that week (spec rule 4.1.9).
+on:
+  workflow_dispatch:
+    inputs:
+      ceremony:
+        description: The ceremony number; the season file is seasons/<number>.toml
+        required: true
+        type: number
+      force:
+        description: Let the apply delete the picks and results that removals in use name
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One import at a time, in order. An import that runs before a deploy has migrated the database refuses to write.
+concurrency:
+  group: import
+  cancel-in-progress: false
+
+jobs:
+  # Builds the release image with the season files of this commit, smoke-tests it, pushes it, and hands on its digest.
+  # It goes to a package of its own: the repository keeps the newest five images of each package, so imports never
+  # push out the images of the service's revisions, which a rollback needs.
+  release:
+    # Only main may act in Google Cloud, so a run started from another branch stops here, before building.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+    env:
+      REGISTRY: europe-west1-docker.pkg.dev
+      IMAGE_REF: europe-west1-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/gold-ballot/gold-ballot-import:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        with:
+          tool: just
+      - name: Build the release image and smoke-test it
+        run: just smoke-image
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Log Docker in to the image repository
+        run: gcloud auth configure-docker "$REGISTRY" --quiet
+      - id: push
+        name: Push the image and keep its digest
+        # An assignment fails the step when the push does; an `echo` around the substitution would not.
+        run: |
+          image=$(just push-image "$IMAGE_REF")
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+  dry-run:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        with:
+          tool: just
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Dry-run the import and print what it would change
+        env:
+          IMAGE: ${{ needs.release.outputs.image }}
+          CEREMONY: ${{ inputs.ceremony }}
+        run: just import-production "$IMAGE" "$CEREMONY"
+
+  # Waits for Tommy's approval, given after reading the dry run's report.
+  apply:
+    needs: [release, dry-run]
+    runs-on: ubuntu-latest
+    environment: production-import
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        with:
+          tool: just
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Apply the import and print what it changed
+        env:
+          IMAGE: ${{ needs.release.outputs.image }}
+          CEREMONY: ${{ inputs.ceremony }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          if [[ "$FORCE" == true ]]; then
+            just import-production "$IMAGE" "$CEREMONY" --apply --force
+          else
+            just import-production "$IMAGE" "$CEREMONY" --apply
+          fi

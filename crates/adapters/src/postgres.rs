@@ -64,6 +64,45 @@ pub async fn migrate(database: &PgPool) -> Result<(), MigrateError> {
     MIGRATOR.run(database).await
 }
 
+/// How the database's applied migrations differ from this build's, by version, in order.
+#[derive(Debug, PartialEq, Eq)]
+pub struct UnmatchedMigrations {
+    /// This build's migrations the database has not applied. A database no migration has reached lacks them all.
+    pub missing: Vec<i64>,
+    /// Migrations the database has applied that this build does not carry: a newer build applied them.
+    pub unknown: Vec<i64>,
+}
+
+/// Compares the database's applied migrations with this build's.
+pub async fn unmatched_migrations(database: &PgPool) -> Result<UnmatchedMigrations, sqlx::Error> {
+    const UNDEFINED_TABLE: &str = "42P01";
+    let applied: Vec<i64> = match sqlx::query_scalar("SELECT version FROM _sqlx_migrations WHERE success")
+        .fetch_all(database)
+        .await
+    {
+        Ok(applied) => applied,
+        Err(sqlx::Error::Database(error)) if error.code().as_deref() == Some(UNDEFINED_TABLE) => Vec::new(),
+        Err(error) => return Err(error),
+    };
+    let carried: Vec<i64> = MIGRATOR
+        .iter()
+        .filter(|migration| !migration.migration_type.is_down_migration())
+        .map(|migration| migration.version)
+        .collect();
+    Ok(UnmatchedMigrations {
+        missing: carried
+            .iter()
+            .copied()
+            .filter(|version| !applied.contains(version))
+            .collect(),
+        unknown: applied
+            .iter()
+            .copied()
+            .filter(|version| !carried.contains(version))
+            .collect(),
+    })
+}
+
 /// Turns a failure into the port's error. It logs the failure, once, and marks the span of the storage call
 /// as failed, so a trace shows which statement it was. Call it inside that span.
 pub(super) fn storage_error(cause: impl Into<Box<dyn Error + Send + Sync>>) -> StorageError {

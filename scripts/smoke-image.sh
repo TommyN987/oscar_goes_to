@@ -2,7 +2,8 @@
 # Starts an image against the Postgres of compose.yaml, which must be running, and checks that it serves
 # the SPA shell with its content security policy, liveness, readiness and a JSON 404,
 # that it has the session operations but no fake sign-in, and that sign-in sends the browser to Google
-# (spec rules 2.3.5, 2.3.6, 2.4.1, 2.4.2, 2.4.5, 2.7.7, 3.4.1, 6.5.1).
+# (spec rules 2.3.5, 2.3.6, 2.4.1, 2.4.2, 2.4.5, 2.7.7, 3.4.1, 6.5.1); and that it carries the season files, which its
+# import reads as the production job will, writing nothing (spec rule 4.1.8).
 set -euo pipefail
 
 image=$1
@@ -85,3 +86,8 @@ expect "start sign-in redirects to Google" \
     "$(curl --silent --output /dev/null --write-out '%{http_code} %{redirect_url}' "http://localhost:$port/api/session/sign-in")" \
     "303 https://accounts.google.com/o/oauth2/v2/auth?response_type=code&client_id=$probe_client_id&"
 expect "the container runs as non-root" "$(docker inspect --format '{{.Config.User}}' "$container")" "nonroot"
+# The service has migrated the database by now, so the import's own check lets the dry run through.
+# The developer's database may already hold the 99th, so the probe expects only what every dry run of it reports.
+expect "the image dry-runs the import of the 99th from its own season files" \
+    "$(docker run --rm --network gold-ballot_default --env DATABASE_URL="$database_url_in_compose_network" \
+        "$image" import /app/seasons/99.toml 2>&1)" "Season 99 is"

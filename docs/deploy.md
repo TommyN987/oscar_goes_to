@@ -76,6 +76,30 @@ A failed export never fails a request. It prints an error with the target `opent
 From 8 to 15 March 2027 a merge does not deploy (`scripts/deploy-freeze.sh`, in Central European Time).
 During the freeze, start the Deploy workflow by hand from the Actions tab; a manual run always deploys.
 
+## Import a season
+
+A season reaches production through the **Import a season** workflow, started by hand from the Actions tab
+with the ceremony number; it imports `seasons/<number>.toml` (spec rule 4.1.8).
+
+1. It builds the release image from `main`, with the season files of that commit, and pushes it as the package `gold-ballot-import`,
+   whose newest five images are kept apart from the service's.
+2. It points the Cloud Run job `gold-ballot-import` at that image and runs a dry run, whose report the step's log shows.
+3. The apply waits for approval of the environment `production-import`, whose reviewer is Tommy. Read the dry run, then approve.
+   Tick `force` when starting the workflow only to let the apply delete the picks and results that removals in use name.
+
+The job reads `DATABASE_URL` from Secret Manager, pinned to the version current at the run, as the service does; the URL never reaches GitHub.
+The workflow never deploys the service and ignores the freeze, so a lock-instant change can be imported in ceremony week (spec rule 4.1.9).
+An import refuses a database whose applied migrations are not exactly its build's.
+If the build has one the database lacks, deploy first, and the service applies it as it starts.
+If a deploy migrated the database while the apply awaited approval, start the workflow again.
+
+The dry run's report describes the database when it ran. A pick made before the apply is approved is in no report,
+and a forced apply deletes it all the same if a removal names it; re-running only the apply job reuses the old dry run.
+A third run started while one runs and one waits replaces the waiting one: GitHub keeps one waiting run per group.
+
+`just import-production <image by digest> <ceremony> [--apply [--force]]` does steps 2 and 3 by hand.
+It needs `gcloud` logged in with the rights of `github-deploy`.
+
 ## Roll back
 
 ```sh
@@ -93,7 +117,7 @@ It needs `gcloud` logged in as a project owner, with the project as gcloud's con
 `scripts/bootstrap-gcp.sh` creates everything on the Google Cloud side and can be re-run safely:
 
 - the APIs: Cloud Run, Artifact Registry, IAM, IAM Credentials, Security Token Service, Secret Manager
-- an image repository that keeps the newest five images, to stay inside the free 0.5 GB
+- an image repository that keeps the newest five images of each package, the service's and the import's, to stay inside the free 0.5 GB
 - `gold-ballot-run`, the account the app runs as; its only permission is to read the secrets below
 - the secret `database-url`, stored in `europe-west1`: Neon's direct connection string, read from `NEON_DATABASE_URL` in the environment or in `.env`.
   The app uses the direct string, not the pooled one: its pool holds at most five connections, and migrations need a direct connection.
@@ -102,8 +126,8 @@ It needs `gcloud` logged in as a project owner, with the project as gcloud's con
   the endpoint looks like `https://otlp-gateway-<region>.grafana.net/otlp`, and the header like `Authorization=Basic <token>`.
 - the secret `google-client-secret`, read from `GOOGLE_OAUTH_CLIENT_SECRET`: the secret of the OAuth client in [Google sign-in](#google-sign-in).
 - the secret `admin-emails`, read from `PRODUCTION_ADMIN_EMAILS`: the admins' emails, separated by commas.
-- `github-deploy`, the account GitHub deploys as: it may push images, deploy revisions, run them as `gold-ballot-run`,
-  and read the secrets' version numbers, but not their values
+- `github-deploy`, the account GitHub deploys as: it may push images, deploy revisions and the import job, run them as
+  `gold-ballot-run`, read the secrets' version numbers but not their values, and read the project's logs, where the import job's report is
 - an identity pool that lets only workflows on `main` of this repository act as `github-deploy`
 
 The settings' names are not the app's, so a value in `.env` never reaches `just dev`, which signs in through fake identity.
@@ -111,6 +135,9 @@ A secret that already exists is left alone. To change one, add a version: `gclou
 
 It prints three values, stored as GitHub Actions variables:
 `GCP_PROJECT_ID`, `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_DEPLOY_SERVICE_ACCOUNT`.
+
+On the GitHub side, the environment `production-import` has Tommy as its required reviewer, so the import's apply waits for him.
+Without it GitHub would create the environment on the first run, with no reviewer, and the apply would not wait; Tommy created it on 2026-12-06.
 
 The first revision was deployed by hand on 2026-11-18, with `just smoke-image`, `just push-image` and `just deploy`.
 
