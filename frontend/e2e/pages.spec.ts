@@ -13,6 +13,18 @@ for (const registered of PAGES) {
 			});
 		}
 
+		test('rules 4.5.6 and 3.5.4: the footer carries the independence notice and links the privacy note', async ({
+			page
+		}) => {
+			await visit(page, registered);
+
+			await expect(page.getByText('Not affiliated with the Academy.')).toBeVisible();
+			await expect(page.getByRole('link', { name: 'Privacy note' })).toHaveAttribute(
+				'href',
+				'/privacy'
+			);
+		});
+
 		test('rules 6.2.1 and 4.7.5: fits the width, and the scan finds no serious issue and no contrast failure', async ({
 			page
 		}) => {

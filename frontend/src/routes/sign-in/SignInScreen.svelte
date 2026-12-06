@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import Notice, { type NoticeContent } from '#lib/ui/Notice.svelte';
 	import TwoPanel from '#lib/ui/TwoPanel.svelte';
 	import type { Ceremony } from '#lib/ui/ceremony.ts';
@@ -105,12 +104,8 @@
 					Continue with Google
 				{/if}
 			</button>
-			<div class="flex flex-col gap-1 text-sm text-muted">
-				<p>We use your Google account only to confirm your email.</p>
-				<p>
-					<a class="link" href={resolve('/privacy')}>Read the privacy note</a>
-				</p>
-			</div>
+			<!-- The privacy-note link and the independence notice follow in the two-panel's closing line (spec rule 4.8.1.3). -->
+			<p class="text-sm text-muted">We use your Google account only to confirm your email.</p>
 		</div>
 	{/if}
 </TwoPanel>

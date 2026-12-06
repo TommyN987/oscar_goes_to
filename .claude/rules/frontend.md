@@ -19,8 +19,12 @@ paths:
 - A page that needs a signed-in player sits in the `(player)` route group, whose layout sends a signed-out visit to sign-in (spec rule 4.5.1).
   A page a signed-out visitor may read, such as sign-in or the privacy note, sits outside it.
   Inside it, a page that needs a display name sits in the `(named)` group, which sends a nameless player to the name step (spec rule 4.8.2.4).
-  A change to the player reruns the signed-in layout: through `invalidate(SESSION_DEPENDENCY)` on a page that stays,
+  The root layout reads the session and the current season at each navigation, and never throws; the signed-in layout takes the session from it.
+  A change to the player reruns it: through `invalidate(SESSION_DEPENDENCY)` on a page that stays,
   or `goto(..., { invalidate: [SESSION_DEPENDENCY] })` when it moves on.
+- Every page renders inside `routes/Shell.svelte`, which the root layout draws, the error page included; only the two-panel pages,
+  sign-in and the name step, do not, and their closing line is their footer. A page brings its own `<main>`.
+- The navigation links a game page through `routes/navigation.ts`; a page slice adds its link there with its page.
 - Components live beside their route. `src/lib` holds only `api`, `session` and `ui`; a component moves to `lib/ui` when a second route needs it.
 - Only `src/lib/api` holds the API client instance; everything else imports its operation functions. ESLint enforces this.
   Generated types may be imported anywhere.
@@ -46,8 +50,9 @@ paths:
 - Leaf components are tested in Vitest browser mode with props only, in a `*.svelte.spec.ts` file beside the component.
 - Pure functions, such as those in `src/lib/session`, are tested without a browser, in a `*.spec.ts` file beside them (the `unit` project).
 - The functions in `src/lib/api` are tested in the browser project, where the client's relative paths resolve, with the stand-in `fetch` of `src/lib/api/stub-fetch.ts`.
-  They are the only tests that stand in for the API.
-- Pages are tested by Playwright against the real container. There are no API mocks.
+  Beside them, only the load-error test below stands in for the API.
+- Pages are tested by Playwright against the real container. There are no API mocks, but one:
+  the load-error test of `e2e/shell.spec.ts` answers `/api/session` with 500, as the container cannot fail on demand.
   A new page joins the registry in `frontend/e2e/pages.ts` in its own slice, which runs the shared checks on it; `just e2e` runs the suite.
 - Every page defines its loading, empty and error states, each with a component test (spec rule 6.4.5).
 - A `<section>` or `<aside>` takes no `aria-labelledby`: under the accessibility scan, Firefox's content process crashed

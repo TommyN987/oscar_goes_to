@@ -113,14 +113,14 @@ it('rule 4.8.1.3: under the button are the email line, the privacy-note link and
 
 	for (const line of [
 		page.getByText('We use your Google account only to confirm your email.'),
-		page.getByRole('link', { name: 'Read the privacy note' }),
+		page.getByRole('link', { name: 'Privacy note' }),
 		page.getByText('An independent celebration of cinema. Not affiliated with the Academy.')
 	]) {
 		await expect.element(line).toBeVisible();
 		expect(follows(button().element(), line.element())).toBe(true);
 	}
 	await expect
-		.element(page.getByRole('link', { name: 'Read the privacy note' }))
+		.element(page.getByRole('link', { name: 'Privacy note' }))
 		.toHaveAttribute('href', '/privacy');
 });
 

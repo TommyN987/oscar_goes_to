@@ -18,7 +18,7 @@
 	let saving = $state(false);
 
 	/**
-	 * Saves the name. Once it is the player's, the signed-in layout reads the player again, so the guard of the
+	 * Saves the name. Once it is the player's, the root layout reads the player again, so the guard of the
 	 * named pages lets them through (plan item P6.3 makes this open the ballot, spec rule 4.8.2.2).
 	 */
 	async function takeSeat(displayName: string) {
