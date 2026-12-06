@@ -4,15 +4,22 @@
  * viewer's unless a test names one. The one exception is `ceremonyStart`, in Eastern time (open question O2).
  */
 
+/** The parts US English writes `moment` with, in `timeZone`, or the viewer's zone when none is given. */
+export function dateParts(
+	moment: Date,
+	options: Intl.DateTimeFormatOptions,
+	timeZone?: string
+): Record<string, string> {
+	const format = new Intl.DateTimeFormat('en-US', { ...options, timeZone });
+	return Object.fromEntries(format.formatToParts(moment).map((part) => [part.type, part.value]));
+}
+
 function partsOf(
 	instant: string,
 	options: Intl.DateTimeFormatOptions,
 	timeZone?: string
 ): Record<string, string> {
-	const format = new Intl.DateTimeFormat('en-US', { ...options, timeZone });
-	return Object.fromEntries(
-		format.formatToParts(new Date(instant)).map((part) => [part.type, part.value])
-	);
+	return dateParts(new Date(instant), options, timeZone);
 }
 
 /** "Monday, March 15, 2027 at 12:00 AM Central European Standard Time": the lock line, with its weekday. */

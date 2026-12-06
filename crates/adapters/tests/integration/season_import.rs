@@ -1,4 +1,4 @@
-//! The import against Postgres (spec rules 4.1.2, 4.1.3, 4.1.5, 4.1.6, 4.1.7, 1.1.6, 1.1.7 and 1.1.8):
+//! The import against Postgres (spec rules 4.1.2, 4.1.3, 4.1.5, 4.1.6, 4.1.7, 4.1.11, 1.1.6, 1.1.7 and 1.1.8):
 //! what it writes, what a dry run reports, and what a removal in use needs.
 
 use adapters::import_command::report_text;
@@ -17,7 +17,7 @@ const TODAY: UtcInstant = UtcInstant::from_millis_since_epoch(1_796_428_800_000)
 /// 2027-03-14 23:00 UTC, the 99th's lock.
 const NEXT_MARCH: UtcInstant = UtcInstant::from_millis_since_epoch(1_805_065_200_000);
 
-/// `season` with its films and categories edited, and its lock replaced if `lock` is given.
+/// `season` with its films and categories edited, and its lock replaced if `lock` is given; its nominations date is kept.
 fn edited(season: &Season, lock: Option<UtcInstant>, edit: impl FnOnce(&mut Vec<Film>, &mut Vec<Category>)) -> Season {
     let mut films = season.films().to_vec();
     let mut categories = season.categories().to_vec();
@@ -29,6 +29,7 @@ fn edited(season: &Season, lock: Option<UtcInstant>, edit: impl FnOnce(&mut Vec<
         categories,
     )
     .unwrap()
+    .with_nominations_on(season.nominations_on())
 }
 
 fn category_mut<'a>(categories: &'a mut [Category], key: &str) -> &'a mut Category {
@@ -577,6 +578,53 @@ async fn two_first_imports_of_one_ceremony_run_one_after_the_other(database: PgP
     };
     assert!(refused.stored.is_some());
     assert_eq!(picks(&database).await.len(), 1);
+}
+
+/// Spec rule 4.1.11 in storage: the date the file carries is written, and a new one is reported with the old one.
+#[sqlx::test]
+async fn rule_4_1_11_the_nominations_date_is_written_and_its_change_reported(database: PgPool) {
+    let undated = the_99th().with_nominations_on(None);
+    let first = apply(&undated, &database).await;
+    assert!(!report_text(&undated, &first, ImportMode::Apply).contains("nominations"));
+
+    let dated = the_99th();
+    let report = apply(&dated, &database).await;
+
+    assert_eq!(report.diff.nominations_on, Some((None, dated.nominations_on())));
+    assert_eq!(stored(&dated, &database).await.nominations_on(), dated.nominations_on());
+    assert!(
+        report_text(&dated, &report, ImportMode::Apply)
+            .contains("The nominations date changes from none to 2027-01-21.\n")
+    );
+    let again = apply(&dated, &database).await;
+    assert!(again.diff.is_empty());
+}
+
+/// Spec rule 4.1.5 for the date: a dry run reports its change and writes nothing.
+#[sqlx::test]
+async fn a_dry_run_reports_a_new_nominations_date_and_writes_nothing(database: PgPool) {
+    let undated = the_99th().with_nominations_on(None);
+    apply(&undated, &database).await;
+    let before = snapshot(&database).await;
+
+    let report = import(&the_99th(), ImportMode::DryRun, &database).await.unwrap();
+
+    assert!(
+        report_text(&the_99th(), &report, ImportMode::DryRun)
+            .contains("The nominations date changes from none to 2027-01-21.\n")
+    );
+    assert_eq!(snapshot(&database).await, before);
+    assert_eq!(stored(&undated, &database).await.nominations_on(), None);
+}
+
+/// A new season's report gives its nominations date beside its lock.
+#[sqlx::test]
+async fn a_new_season_reports_its_nominations_date(database: PgPool) {
+    let report = import(&the_99th(), ImportMode::DryRun, &database).await.unwrap();
+
+    assert!(report_text(&the_99th(), &report, ImportMode::DryRun).starts_with(
+        "Season 99 is new. It locks at 2027-03-14T23:00:00Z. Its nominations are announced on 2027-01-21.\n"
+    ));
 }
 
 #[sqlx::test]

@@ -6,10 +6,11 @@ use std::path::{Path, PathBuf};
 use application::season_import::{ImportMode, ImportReport};
 use domain::season::Season;
 use domain::seed_diff::Changes;
-use domain::time::UtcInstant;
+use domain::time::{CalendarDate, UtcInstant};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
+use crate::calendar_date::date;
 use crate::season_file::{SeasonFileError, parse_season_file};
 
 pub const USAGE: &str = "usage: gold-ballot import <season file> [--apply [--force]]";
@@ -91,10 +92,17 @@ pub fn report_text(incoming: &Season, report: &ImportReport, mode: ImportMode) -
         text.push('\n');
     };
     match &report.stored {
-        None => line(format!(
-            "Season {ceremony} is new. It locks at {}.",
-            shown_instant(incoming.lock_instant())
-        )),
+        None => line(match incoming.nominations_on() {
+            None => format!(
+                "Season {ceremony} is new. It locks at {}.",
+                shown_instant(incoming.lock_instant())
+            ),
+            Some(day) => format!(
+                "Season {ceremony} is new. It locks at {}. Its nominations are announced on {}.",
+                shown_instant(incoming.lock_instant()),
+                shown_date(Some(day))
+            ),
+        }),
         Some(_) => line(format!("Season {ceremony} is already stored.")),
     }
     if let Some((stored, incoming)) = report.diff.lock_instant {
@@ -102,6 +110,13 @@ pub fn report_text(incoming: &Season, report: &ImportReport, mode: ImportMode) -
             "The lock moves from {} to {}.",
             shown_instant(stored),
             shown_instant(incoming)
+        ));
+    }
+    if let Some((stored, incoming)) = report.diff.nominations_on {
+        line(format!(
+            "The nominations date changes from {} to {}.",
+            shown_date(stored),
+            shown_date(incoming)
         ));
     }
     changes(&mut line, "Films", &report.diff.films, |key| key.as_str().to_owned());
@@ -173,6 +188,17 @@ fn counted(count: u64, one: &str, many: &str) -> String {
         format!("1 {one}")
     } else {
         format!("{count} {many}")
+    }
+}
+
+/// A nominations date as the file writes it, such as `2027-01-21`, or "none".
+fn shown_date(day: Option<CalendarDate>) -> String {
+    match day {
+        None => "none".to_owned(),
+        Some(day) => date(day).map_or_else(
+            || format!("{} days after 1970", day.days_since_epoch()),
+            |date| date.to_string(),
+        ),
     }
 }
 

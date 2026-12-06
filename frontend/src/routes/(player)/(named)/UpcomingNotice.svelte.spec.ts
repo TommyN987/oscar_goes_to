@@ -5,7 +5,18 @@ import { lockDay, lockTime } from '#lib/ui/instant.ts';
 import UpcomingNotice from './UpcomingNotice.svelte';
 import '../../layout.css';
 
-const the99th = { ceremony: 99, lock_at: '2027-03-14T23:00:00Z' };
+const categories = [
+	{ key: 'best-picture', name: 'Best Picture', nominees: [] },
+	{ key: 'directing', name: 'Directing', nominees: [] },
+	{ key: 'casting', name: 'Casting', nominees: [] }
+];
+const the99th = {
+	ceremony: 99,
+	lock_at: '2027-03-14T23:00:00Z',
+	nominations_on: null,
+	categories
+};
+const the99thDated = { ...the99th, nominations_on: '2027-01-21' };
 
 it('rules 4.2.14 and 4.8.3.1: a season without nominees renders the notice, under its title', async () => {
 	await render(UpcomingNotice, { season: the99th });
@@ -37,4 +48,34 @@ it('rule 4.8.3.2: with no nominations date, the banner gives only the lock time,
 		.element(page.getByText(lockDay(the99th.lock_at), { exact: true }))
 		.toHaveAttribute('aria-hidden', 'true');
 	expect(page.getByText(/[Nn]ominations/).elements()).toHaveLength(0);
+});
+
+it('rules 4.1.11 and 4.8.3.2: with a nominations date, the banner gives it and the lock time, and its figure is that day', async () => {
+	await render(UpcomingNotice, { season: the99thDated });
+
+	await expect
+		.element(
+			page.getByText(
+				`Nominations are announced Thursday, January 21, 2027. Picks lock ${lockTime(the99th.lock_at)}.`,
+				{ exact: true }
+			)
+		)
+		.toBeVisible();
+	await expect
+		.element(page.getByText('Jan 21', { exact: true }))
+		.toHaveAttribute('aria-hidden', 'true');
+});
+
+it('rule 4.8.3.3: the page lists the category names in the season’s order, each awaiting nominees', async () => {
+	await render(UpcomingNotice, { season: the99th });
+
+	await expect.element(page.getByText('3 categories', { exact: true })).toBeVisible();
+	// Tailwind's reset takes the markers off, and Safari then drops the list's role unless it is given.
+	await expect.element(page.getByRole('list')).toHaveAttribute('role', 'list');
+	const rows = page.getByRole('listitem').elements();
+	expect(rows.map((row) => row.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+		'01 Best Picture Awaiting nominees',
+		'02 Directing Awaiting nominees',
+		'03 Casting Awaiting nominees'
+	]);
 });

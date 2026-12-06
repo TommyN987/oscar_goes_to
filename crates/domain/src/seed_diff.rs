@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use crate::season::{CategoryKey, FilmKey, NomineeKey, Season};
-use crate::time::UtcInstant;
+use crate::time::{CalendarDate, UtcInstant};
 
 /// A nominee as the diff names it: its category's key and its own.
 pub type NomineeRef = (CategoryKey, NomineeKey);
@@ -46,6 +46,8 @@ impl<Key> Changes<Key> {
 pub struct SeasonDiff {
     /// The stored lock instant and the incoming one, if they differ (spec rule 1.1.6).
     pub lock_instant: Option<(UtcInstant, UtcInstant)>,
+    /// The stored nominations date and the incoming one, if they differ (spec rule 4.1.11).
+    pub nominations_on: Option<(Option<CalendarDate>, Option<CalendarDate>)>,
     /// A film is changed when its title differs. The order of films carries no meaning and is never reported.
     pub films: Changes<FilmKey>,
     /// A category is changed when its name or its lead differs.
@@ -58,7 +60,11 @@ pub struct SeasonDiff {
 impl SeasonDiff {
     /// Whether the import would change nothing.
     pub fn is_empty(&self) -> bool {
-        self.lock_instant.is_none() && self.films.is_empty() && self.categories.is_empty() && self.nominees.is_empty()
+        self.lock_instant.is_none()
+            && self.nominations_on.is_none()
+            && self.films.is_empty()
+            && self.categories.is_empty()
+            && self.nominees.is_empty()
     }
 
     /// What removing entries deletes, given what the stored season's entries are used by (spec rule 4.1.6).
@@ -124,6 +130,7 @@ impl Deletions {
 pub fn everything_added(incoming: &Season) -> SeasonDiff {
     SeasonDiff {
         lock_instant: None,
+        nominations_on: None,
         films: only_added(incoming.films().iter().map(|film| film.key.clone()).collect()),
         categories: only_added(
             incoming
@@ -203,6 +210,8 @@ pub fn diff(stored: &Season, incoming: &Season) -> SeasonDiff {
     SeasonDiff {
         lock_instant: (stored.lock_instant() != incoming.lock_instant())
             .then(|| (stored.lock_instant(), incoming.lock_instant())),
+        nominations_on: (stored.nominations_on() != incoming.nominations_on())
+            .then(|| (stored.nominations_on(), incoming.nominations_on())),
         films,
         categories,
         nominees,
@@ -383,6 +392,20 @@ mod tests {
 
         assert_eq!(difference.lock_instant, Some((LOCK, later)));
         assert!(!difference.is_empty());
+    }
+
+    /// The part of spec rule 4.1.11 that needs no storage; plan item P5.3 closes the rule with its journey.
+    #[test]
+    fn rule_4_1_11_a_new_nominations_date_is_reported_with_the_old_one() {
+        let stored = season(&[("picture", &["a"])]);
+        let announced = crate::time::CalendarDate::from_days_since_epoch(20_839);
+        let incoming = stored.clone().with_nominations_on(Some(announced));
+
+        let difference = diff(&stored, &incoming);
+
+        assert_eq!(difference.nominations_on, Some((None, Some(announced))));
+        assert!(!difference.is_empty());
+        assert!(diff(&incoming, &incoming).is_empty());
     }
 
     #[test]

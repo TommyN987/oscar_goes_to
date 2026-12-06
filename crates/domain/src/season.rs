@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use crate::key::key_type;
 use crate::results::Results;
-use crate::time::UtcInstant;
+use crate::time::{CalendarDate, UtcInstant};
 
 key_type! {
     /// The author-chosen key of a film, unique within its season (spec rule 4.1.2).
@@ -168,6 +168,8 @@ fn check_nominee(category: &Category, nominee: &Nominee, film_keys: &BTreeSet<&F
 pub struct Season {
     ceremony_number: u32,
     lock_instant: UtcInstant,
+    /// For display only; no rule reads it (spec rule 4.1.11).
+    nominations_on: Option<CalendarDate>,
     films: Vec<Film>,
     categories: Vec<Category>,
 }
@@ -228,9 +230,21 @@ impl Season {
         Ok(Self {
             ceremony_number,
             lock_instant,
+            nominations_on: None,
             films,
             categories,
         })
+    }
+
+    /// This season with the day its nominations are announced, or none; `new` gives none.
+    /// Any date is valid: it is only shown (spec rule 4.1.11).
+    #[must_use]
+    pub fn with_nominations_on(self, nominations_on: Option<CalendarDate>) -> Self {
+        Self { nominations_on, ..self }
+    }
+
+    pub fn nominations_on(&self) -> Option<CalendarDate> {
+        self.nominations_on
     }
 
     pub fn ceremony_number(&self) -> u32 {

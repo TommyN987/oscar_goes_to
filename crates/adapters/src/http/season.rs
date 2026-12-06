@@ -9,7 +9,7 @@ use utoipa::ToSchema;
 
 use super::ApiState;
 use super::error::{ApiError, ErrorCode};
-use super::instant::rfc_3339;
+use super::instant::{iso_date, rfc_3339};
 
 /// The current season: its categories and nominees, where it stands, and when picks lock.
 #[derive(Serialize, ToSchema)]
@@ -19,6 +19,10 @@ pub struct Season {
     /// When picks lock, at the ceremony's start, in RFC 3339, UTC.
     #[schema(format = DateTime)]
     lock_at: String,
+    /// The day the nominations are announced, as the Academy gives it, in ISO 8601; null until the season file
+    /// carries it (spec rule 4.1.11).
+    #[schema(format = Date, required = true)]
+    nominations_on: Option<String>,
     phase: SeasonPhase,
     /// In the season's order.
     categories: Vec<SeasonCategory>,
@@ -85,6 +89,7 @@ impl TryFrom<CurrentSeason> for Season {
         Ok(Self {
             ceremony: season.ceremony_number(),
             lock_at: rfc_3339(season.lock_instant())?,
+            nominations_on: season.nominations_on().map(iso_date).transpose()?,
             phase: match current.phase {
                 Phase::Upcoming => SeasonPhase::Upcoming,
                 Phase::Open => SeasonPhase::Open,

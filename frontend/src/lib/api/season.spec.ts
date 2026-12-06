@@ -5,6 +5,7 @@ import { answering } from './stub-fetch.ts';
 const the99th: Season = {
 	ceremony: 99,
 	lock_at: '2027-03-14T23:00:00Z',
+	nominations_on: null,
 	phase: 'upcoming',
 	categories: [{ key: 'best-picture', name: 'Best Picture', nominees: [] }]
 };

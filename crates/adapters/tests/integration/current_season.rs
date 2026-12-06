@@ -69,6 +69,9 @@ async fn rule_1_1_4_the_current_season_is_the_one_with_the_highest_ceremony_numb
     assert_eq!(status, StatusCode::OK);
     assert_eq!(after_the_98th_again["ceremony"], 99);
     assert_eq!(after_the_98th_again["lock_at"], "2027-03-14T23:00:00Z");
+    // Rule 4.1.11: the date the file carries, as a date alone; the 98th's file carries none.
+    assert_eq!(after_the_98th_again["nominations_on"], "2027-01-21");
+    assert_eq!(only_the_98th["nominations_on"], Value::Null);
     assert_eq!(after_the_98th_again["phase"], "upcoming");
     let categories = after_the_98th_again["categories"].as_array().unwrap();
     assert_eq!(categories.len(), 24);

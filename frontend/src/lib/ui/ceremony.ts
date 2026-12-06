@@ -1,6 +1,6 @@
 import type { Season } from '#lib/api/season.ts';
 
-/** What the two-panel layout and the Upcoming notice show of the current season (spec rules 4.8.1.1 and 4.8.3.2). */
+/** What the two-panel layout shows of the current season (spec rule 4.8.1.1). */
 export type Ceremony = Pick<Season, 'ceremony' | 'lock_at'>;
 
 const ORDINAL_SUFFIXES = { one: 'st', two: 'nd', few: 'rd', other: 'th' } as const;

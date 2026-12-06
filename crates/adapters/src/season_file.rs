@@ -5,9 +5,11 @@
 
 use domain::key::InvalidKey;
 use domain::season::{Category, CategoryKey, Film, FilmKey, Lead, Nominee, NomineeKey, Season, SeasonError};
-use domain::time::UtcInstant;
+use domain::time::{CalendarDate, UtcInstant};
 use serde::{Deserialize, Deserializer};
 use toml::value::{Datetime, Offset};
+
+use crate::calendar_date::calendar_date;
 
 /// Why a season file could not be read as a season.
 #[derive(Debug, thiserror::Error)]
@@ -63,7 +65,7 @@ pub fn parse_season_file(text: &str) -> Result<Season, SeasonFileError> {
                 .collect(),
         })
         .collect();
-    Ok(Season::new(file.ceremony, file.lock, films, categories)?)
+    Ok(Season::new(file.ceremony, file.lock, films, categories)?.with_nominations_on(file.nominations_on))
 }
 
 /// The line, counting from 1, that holds the byte at `offset`.
@@ -78,6 +80,9 @@ struct SeasonFile {
     /// When picks lock: the ceremony's published start, with its offset from UTC (spec rule 1.1.4).
     #[serde(deserialize_with = "instant")]
     lock: UtcInstant,
+    /// The day the nominations are announced, for display (spec rule 4.1.11).
+    #[serde(default, deserialize_with = "nominations_date")]
+    nominations_on: Option<CalendarDate>,
     /// Absent until the nominations are announced (spec rule 4.1.7).
     #[serde(default)]
     films: Vec<FilmEntry>,
@@ -136,6 +141,22 @@ fn nominee_key<'de, D: Deserializer<'de>>(deserializer: D) -> Result<NomineeKey,
 
 fn key<'de, D: Deserializer<'de>, K>(deserializer: D, parse: fn(&str) -> Result<K, InvalidKey>) -> Result<K, D::Error> {
     parse(&String::deserialize(deserializer)?).map_err(serde::de::Error::custom)
+}
+
+/// A date alone, such as `2027-01-21`: a day as the Academy announces it, in no time zone, so a time is refused.
+fn nominations_date<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<CalendarDate>, D::Error> {
+    use serde::de::Error;
+
+    let datetime = Datetime::deserialize(deserializer)?;
+    let (Some(date), None, None) = (datetime.date, datetime.time, datetime.offset) else {
+        return Err(D::Error::custom(
+            "the nominations date is a date alone, such as 2027-01-21",
+        ));
+    };
+    let day = time::Month::try_from(date.month)
+        .and_then(|month| time::Date::from_calendar_date(i32::from(date.year), month, date.day))
+        .map_err(D::Error::custom)?;
+    Ok(Some(calendar_date(day)))
 }
 
 /// An offset date-time, such as `2027-03-14T19:00:00-04:00`. One without an offset names no instant, so it is refused.

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use adapters::season_file::{SeasonFileError, parse_season_file};
 use domain::results::Results;
 use domain::season::{Lead, Phase, Season, SeasonError};
-use domain::time::UtcInstant;
+use domain::time::{CalendarDate, UtcInstant};
 
 /// The repository's `seasons/` folder (spec rule 2.1.1).
 fn seasons_folder() -> PathBuf {
@@ -76,6 +76,8 @@ fn assert_leads(season: &Season) {
 
 /// 2027-03-14 19:00 EDT, the ceremony's published start: 23:00 UTC.
 const LOCK_OF_THE_99TH: UtcInstant = UtcInstant::from_millis_since_epoch(1_805_065_200_000);
+/// 2027-01-21, when the 99th's nominations are announced: 20,839 days after 1970-01-01.
+const NOMINATIONS_OF_THE_99TH: CalendarDate = CalendarDate::from_days_since_epoch(20_839);
 
 /// Rules 1.1.1 and 4.1.1: the committed file of the 99th loads, with its 24 categories in order and no nominees yet.
 /// Its phase is Upcoming whatever the time: rule 4.1.7's half that needs no import, which P4.3 closes.
@@ -85,6 +87,8 @@ fn rule_1_1_1_the_99th_seed_loads_with_24_categories() {
 
     assert_eq!(the_99th.ceremony_number(), 99);
     assert_eq!(the_99th.lock_instant(), LOCK_OF_THE_99TH);
+    // Rule 4.1.11: the file carries the nominations date for display.
+    assert_eq!(the_99th.nominations_on(), Some(NOMINATIONS_OF_THE_99TH));
     assert_eq!(category_names(&the_99th), CATEGORY_NAMES);
     assert_leads(&the_99th);
     assert!(the_99th.films().is_empty());
@@ -151,6 +155,21 @@ fn rule_4_1_1_a_malformed_file_fails_naming_the_line() {
             5,
         ),
         ("a missing lock", format!("# The 99th\nceremony = 99\n{category}"), 1),
+        (
+            "a nominations date with a time",
+            format!("{head}nominations_on = 2027-01-21T05:30:00-08:00\n{category}"),
+            3,
+        ),
+        (
+            "a nominations date with a local time",
+            format!("{head}nominations_on = 2027-01-21T05:30:00\n{category}"),
+            3,
+        ),
+        (
+            "a nominations date that does not exist",
+            format!("{head}nominations_on = 2027-02-30\n{category}"),
+            3,
+        ),
         (
             "a film without a title",
             format!("{head}\n[[films]]\nkey = \"sinners\"\n{category}"),
