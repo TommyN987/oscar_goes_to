@@ -203,6 +203,14 @@ Needs P2.5 and P1.2.
     A nominee carries a credit in acting, directing, the screenplays, score, song (its writers) and international feature (its country);
     elsewhere the names are left out, as rule 4.1.1's notes say for the crafts.
 - P4.2 adds a folder check to `scripts/check-architecture.sh`: `frontend/`, `seasons/` and `docs/` at the root, the folders rule 2.1.1 names.
+- P5.2's choices, with Tommy's approval on 2026-12-06:
+  - an instant names its zone in full, in the viewer's zone: "Monday, March 15, 2027 at 12:00 AM Central European Standard Time";
+    US English would abbreviate only American zones. The sign-in panel keeps the ceremony's Eastern time (O2);
+  - the root layout reports a season it could not read as `seasonFailed`, and a page that needs the season, home first,
+    shows the error page (finding 2.3 of the P5.1 review);
+  - the season label stays hidden below 1024 px, as in the 390 frame (finding 1.1 of the P5.1 review);
+  - while Upcoming, home is the notice; the Dark banner's figure is the lock's local day until P5.3 brings the nominations date.
+    Outside Upcoming, home keeps the API status until P6.4.
 - P5.1's choices, with Tommy's approval on 2026-12-06:
   - the navigation links only pages that exist: "Your ballot", at `/`, from Open on. Each later page adds its own link,
     "Make your picks" at P6.3, "Leaderboard" and "Statistics" at P9.1 and P9.2; **4.5.3** moves to P6.3 under D22,
@@ -280,6 +288,7 @@ Needs P3.1, P2.2 and P2.6.
 ### P5 App shell
 
 Needs P3.5.2 and P4.4. P5.1 also needs [the review of P3.11](reviews/p3.11-privacy-note.md): 1.1, 2.3.
+P5.2 also needs [the review of P5.1](reviews/p5.1-app-shell.md): 2.3, a season that cannot be read told apart from no season.
 P5.3 also needs [the review of P4.2](reviews/p4.2-seed-format.md): 2.5, the season file's `nominations_on`, which the file refuses until P5.3 adds it.
 
 | # | Level | Item | Rules | Done when |

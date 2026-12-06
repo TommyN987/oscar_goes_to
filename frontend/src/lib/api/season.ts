@@ -20,3 +20,21 @@ export async function readCurrentSeason(
 	}
 	throw new Error(`The current season answered ${response.status}.`);
 }
+
+/** The current season as the root layout holds it: `seasonFailed` tells a failed read from no season stored. */
+export type CurrentSeasonRead =
+	{ season: Season | null; seasonFailed: false } | { season: null; seasonFailed: true };
+
+/**
+ * Reads the current season and never throws: a failure is `seasonFailed`, so a page that needs the season shows the
+ * error page (spec rule 4.8.10.5), while one that only decorates with it, such as sign-in, renders without it.
+ */
+export async function readCurrentSeasonSettled(
+	fetch: typeof globalThis.fetch = globalThis.fetch
+): Promise<CurrentSeasonRead> {
+	try {
+		return { season: await readCurrentSeason(fetch), seasonFailed: false };
+	} catch {
+		return { season: null, seasonFailed: true };
+	}
+}

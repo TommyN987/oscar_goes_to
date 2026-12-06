@@ -50,7 +50,8 @@ test('a valid name takes the player home', async ({ page }) => {
 	await page.getByRole('button', { name: 'Take my seat' }).click();
 
 	await expect(page).toHaveURL((url) => url.pathname === '/');
-	await expect(page.getByRole('heading', { name: 'THE GOLD BALLOT' })).toBeVisible();
+	// The run's 99th is Upcoming, so home is its notice (spec rule 4.2.14).
+	await expect(page.getByRole('heading', { name: 'The nominees aren’t in yet.' })).toBeVisible();
 });
 
 test('rule 4.8.2.3: a name taken in another case is refused beside the field, which keeps it', async ({
