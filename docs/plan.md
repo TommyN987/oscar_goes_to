@@ -38,7 +38,7 @@ It adds no requirement: a rule's text and done-condition live in `docs/spec/`.
 ## Decisions taken with the plan
 
 All were proposed by Claude and accepted by Tommy on 2026-11-20, except D5, D10 and D12, which are Tommy's rulings; D14 was accepted the same day, after P2's first commit, D16 to D18 before P3.1, and D19 to D21 before P3.2.
-D22 is Tommy's ruling of 2026-11-21, after the review of P3.2. D23 to D25 were accepted on 2026-12-02, before P3.3, and D26, D27 and the amendment of D20 the same day, before P3.4. D28 was accepted on 2026-12-03, before P3.5.1. D22 was extended to rule 3.1.8 and P3.10's sign-in after a redeploy on 2026-12-04, after the review of P3.10.
+D22 is Tommy's ruling of 2026-11-21, after the review of P3.2. D23 to D25 were accepted on 2026-12-02, before P3.3, and D26, D27 and the amendment of D20 the same day, before P3.4. D28 was accepted on 2026-12-03, before P3.5.1. D22 was extended to rule 3.1.8 and P3.10's sign-in after a redeploy on 2026-12-04, after the review of P3.10, and to rules 4.1.8 and 4.1.9 on 2026-12-06, before P4.5.
 
 | # | Decision | Recorded in |
 |---|---|---|
@@ -63,7 +63,7 @@ D22 is Tommy's ruling of 2026-11-21, after the review of P3.2. D23 to D25 were a
 | D19 | Production configuration is Cloud Run's `K_SERVICE` being set; a fake-identity build refuses to start under it | Spec rule 3.4.2, amended |
 | D20 | There is no `IdentityProvider` port. The callback calls the Google adapter and hands its claims to the sign-in use case, as the fake route hands chosen ones; no use case calls Google, and the tests run a real issuer in the process, not a fake. Amended at P3.4, which had been meant to bring the port | This plan, P3.2 and P3.4 |
 | D21 | `ADMIN_EMAILS` is optional and unset means no admins; its production secret arrives with P3.10's bootstrap run, before which nobody can hold a session in production | This plan, P3.2 and P3.10 |
-| D22 | A rule is closed only when a test proves its done-condition; a partial proof leaves it open at the item that completes it. For rules 1.6.3, 3.3.4 and 3.1.8 at P3.10, and for P3.10's sign-in that survives a redeploy, Tommy's observation on the deployed app counts as the proof | This plan, "How to read an item"; `.claude/rules/backend.md` |
+| D22 | A rule is closed only when a test proves its done-condition; a partial proof leaves it open at the item that completes it. For rules 1.6.3, 3.3.4 and 3.1.8 at P3.10, and for P3.10's sign-in that survives a redeploy, Tommy's observation on the deployed app counts as the proof; so it does for rule 4.1.8 at T6 and rule 4.1.9 at P10.2 | This plan, "How to read an item"; `.claude/rules/backend.md` |
 | D23 | Every mutation takes a JSON body, `{}` when it has no input, and its refusals come in a fixed order: declared length (413), origin (403), content type (415), session (401), body (400 or 413). A session check before the body is an extractor, `SignedInActor`; the use case still decides | This plan, P3.3; `.claude/rules/backend.md` |
 | D24 | `CANONICAL_ORIGIN` is a required variable. Production's is the service's primary URL until the domain (P7.1); Cloud Run's second URL can read but not mutate | `justfile`, `docs/deploy.md` |
 | D25 | A storage failure answers 500 even when the pool timed out; of the storage failures, only readiness answers 503, because it asks whether this instance should get traffic (finding 6.6 of the P3.2 review) | `http/error.rs` |
@@ -75,7 +75,7 @@ D22 is Tommy's ruling of 2026-11-21, after the review of P3.2. D23 to D25 were a
 
 | # | Question | Decided in |
 |---|---|---|
-| O1 | How the production import runs without a deploy and without the database URL leaving the secret store (4.1.8, 4.1.9). A Cloud Run job is the first candidate, unverified | P4.5 |
+| O1 | How the production import runs without a deploy and without the database URL leaving the secret store (4.1.8, 4.1.9). Decided on 2026-12-06: a Cloud Run job (P4.5's note) | P4.5 |
 | O2 | Which date the sign-in panel shows (4.7.4, 4.8.1.1): the lock instant is 15 March for a viewer on CET, and the ceremony is known as 14 March. Decided on 2026-12-05: the ceremony's date in Eastern time (P4.4's note) | P4.4 |
 
 ## Work breakdown
@@ -203,6 +203,14 @@ Needs P2.5 and P1.2.
     A nominee carries a credit in acting, directing, the screenplays, score, song (its writers) and international feature (its country);
     elsewhere the names are left out, as rule 4.1.1's notes say for the crafts.
 - P4.2 adds a folder check to `scripts/check-architecture.sh`: `frontend/`, `seasons/` and `docs/` at the root, the folders rule 2.1.1 names.
+- P4.5's choices, with Tommy's approval on 2026-12-06:
+  - O1: the production import is the Cloud Run job `gold-ballot-import`, which reads the database URL from Secret Manager,
+    on the release image built from `main` by the workflow `import.yml`, which carries `seasons/`;
+  - one run: the dry run, then the apply behind the environment `production-import`, whose reviewer is Tommy;
+  - the import refuses a database whose applied migrations are not exactly its build's: the job may run before a deploy has migrated
+    the database, or after one did while the apply awaited approval;
+  - rule 4.1.8 closes at T6, when the 99th nominees reach production on 21 January, and 4.1.9 at P10.2, with a freeze-week
+    rehearsal: a lock moved one minute later is merged and imported, then moved back and imported; both on Tommy's observation (D22).
 - P4.4's choices, with Tommy's approval on 2026-12-05:
   - O2: the sign-in panel shows the ceremony's date as the Academy announces it, in Eastern time ("Sunday, March 14, 2027 / 7 PM ET"),
     formatted from the lock instant in `America/New_York`; the lock warnings of P5.2 keep the viewer's local time;
@@ -254,7 +262,7 @@ Needs P3.1, P2.2 and P2.6.
 | P4.2 | MUST | Seed format, `seasons/99.toml` without nominees, a fixture season | 4.1.1, 2.1.1, 1.1.1 | P2.2 | The 99th parses with 24 categories, and a malformed file fails naming the line |
 | P4.3 | MUST | Import command: dry run, apply, force | 4.1.2, 4.1.3, 4.1.5, 4.1.6, 1.1.6, 1.1.7, 1.1.8, 3.3.5, 4.1.4, 4.1.7 | P4.1, P4.2, P2.6; [review of P4.1](reviews/p4.1-game-schema.md): 2.3 | A failed import changes nothing; a corrected title or credit keeps its picks; a removal with picks fails without the force flag; each violation of 4.1.4 exits non-zero with a named error; the 99th, without nominees, imports and is Upcoming |
 | P4.4 | MUST | Operation: get the current season | 1.1.4, 4.1.12, 1.6.5, 4.8.1.1 | P4.1, P3.2, P3.5.1, O2 | With two seasons seeded, the higher is returned with its derived phase, and a test fixes the two lines of each kind of row; seeding the 99th shows "99" and the 2027 date on the sign-in page |
-| P4.5 | MUST | Production import workflow | 4.1.8, 4.1.9 | P4.3, O1; Tommy runs the bootstrap script | The 99th reaches production by dry run then apply, with no new service revision |
+| P4.5 | MUST | Production import workflow | none: it builds what 4.1.8 and 4.1.9 need, which close at T6 and P10.2 | P4.3, O1; Tommy runs the bootstrap script | The 99th reaches production by dry run then apply, with no new service revision |
 
 ### P5 App shell
 
@@ -319,9 +327,9 @@ Due 7 March 2027, except where an item says otherwise.
 | # | Level | Item | Rules | Needs | Done when |
 |---|---|---|---|---|---|
 | P10.1 | MUST | Encrypted daily dump, due 20 January (D4) | 5.1, 5.1.1 | Tommy: the key in his password manager, a bootstrap run | Yesterday's dump is in the bucket |
-| P10.2 | MUST | Restore rehearsal, ceremony-night runbook, pre-season checklist | 5.2, 5.3, 5.6 | P10.1 | A restored dump has matching row counts, and the checklist has a first run dated December 2026 (D4) |
+| P10.2 | MUST | Restore rehearsal, ceremony-night runbook, pre-season checklist; and in freeze week, 8–14 March, a lock change imported | 5.2, 5.3, 5.6, 4.1.9 | P10.1 | A restored dump has matching row counts, and the checklist has a first run dated December 2026 (D4); in freeze week, Tommy observes a merged lock change imported (4.1.9, D22) |
 | P10.3 | SHOULD | Dress rehearsal, uptime monitor, counters, dashboard | 5.4, 5.5, 6.7.1, 6.7.2 | P9, D6 | A fake season reaches Complete with a correct leaderboard |
-| P10.4 | MUST | M2 gate, and the February decision on automated ingestion (1.3.8) | 4.6.1; done-conditions of packages 4.3, 4.4 and 5 | P8, P9, P10.2 | The ledger's pending list is empty, and `openapi.json` equals the 4.6.1 list |
+| P10.4 | MUST | M2 gate, and the February decision on automated ingestion (1.3.8) | 4.6.1; done-conditions of packages 4.3, 4.4 and 5 | P8, P9, P10.2 but its freeze-week import | The ledger's pending list is empty, and `openapi.json` equals the 4.6.1 list |
 
 ### P11 Optional
 
@@ -359,7 +367,7 @@ Due 7 March 2027, except where an item says otherwise.
 | T3 | SHOULD | Draw 768 frames for the remaining screens | before each page slice | Rule 4.7.3 at 768 |
 | T4 | MUST | Buy the domain | 7 January | P7.1 |
 | T5 | MUST | Put the backup key in the password manager | 20 January | P10.1 |
-| T6 | MUST | Type the 99th nominees and run the import | 21 January | The Open phase |
+| T6 | MUST | Type the 99th nominees and run the import; the import closes rule 4.1.8 on Tommy's observation (D22) | 21 January | The Open phase |
 
 ## Checkpoints
 

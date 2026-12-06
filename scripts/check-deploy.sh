@@ -6,7 +6,12 @@
 #   digest (spec rule 3.4.3);
 # - deploy pins every secret to the version current when it runs, so a new version takes effect with the next deploy
 #   and not at an instance's start (spec rule 3.3.4);
-# - deploy stops before creating a revision when a secret's version cannot be read.
+# - deploy stops before creating a revision when a secret's version cannot be read;
+# - import-production runs the season import as a Cloud Run job, on a digest, with the database URL pinned like the
+#   service's, never touching the service (spec rules 4.1.8 and 4.1.9); it refuses anything but a dry run, an apply
+#   or a forced apply of a numbered season, prints the report of the execution it started to its last line, and fails
+#   when that execution fails or its report does not arrive;
+# - the import workflow dry-runs first, and applies only in the environment that waits for Tommy's approval.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -14,6 +19,7 @@ cd "$(dirname "$0")/.."
 readonly REPOSITORY="europe-west1-docker.pkg.dev/project/gold-ballot/gold-ballot"
 readonly DIGEST="sha256:$(printf '0%.0s' {1..63})1"
 readonly WORKFLOW=".github/workflows/deploy.yml"
+readonly IMPORT_WORKFLOW=".github/workflows/import.yml"
 
 stand_ins=$(mktemp --directory)
 trap 'rm -rf "$stand_ins"' EXIT
@@ -38,6 +44,24 @@ secrets\ versions\ describe\ latest\ *)
     *) exit 1 ;;
     esac
     ;;
+# The job's execution `gold-ballot-import-x7k2p` ends at once; an older one, `gold-ballot-import-old`, logged a dry run.
+run\ jobs\ execute\ *--async*--format=value\(metadata.name\)*) echo gold-ballot-import-x7k2p ;;
+run\ jobs\ executions\ describe\ gold-ballot-import-x7k2p\ *status.completionTime*) echo 2026-12-06T01:00:00Z ;;
+run\ jobs\ executions\ describe\ gold-ballot-import-x7k2p\ *status.succeededCount*)
+    [[ -n "${GCLOUD_FAILED_EXECUTION:-}" ]] || echo 1
+    ;;
+logging\ read\ *)
+    [[ -z "${GCLOUD_NO_LOGS:-}" ]] || exit 0
+    [[ "$*" == *'labels."run.googleapis.com/execution_name"="gold-ballot-import-x7k2p"'* &&
+        "$*" == *'logName:"run.googleapis.com%2Fstdout"'* && "$*" == *'logName:"run.googleapis.com%2Fstderr"'* ]] ||
+        exit 0
+    echo 'Season 99 is new. It locks at 2027-03-14T23:00:00Z.'
+    if [[ -n "${GCLOUD_FAILED_EXECUTION:-}" ]]; then
+        printf '%s\n' 'Nothing was written: the removals above delete picks or results.' 'gold-ballot: refused: the removals above delete picks or results'
+    else
+        echo 'Written.'
+    fi
+    ;;
 esac
 STAND_IN
 # The stand-in docker lists a sibling repository's digest first, as a runner that built the test image would.
@@ -57,9 +81,10 @@ fail() {
 }
 run() {
     : >"$calls"
-    CALLS="$calls" PATH="$stand_ins:$PATH" just "$@" 2>/dev/null
+    CALLS="$calls" PATH="$stand_ins:$PATH" IMPORT_POLL_SECONDS=0 just "$@" 2>/dev/null
 }
 deploy_call() { grep '^gcloud run deploy ' "$calls" || true; }
+job_call() { grep '^gcloud run jobs deploy ' "$calls" || true; }
 
 # Rule 3.4.3: push-image prints the reference by digest of the repository it pushed to, and nothing else.
 pushed=$(run push-image "$REPOSITORY:commit") || fail "rule 3.4.3: push-image failed"
@@ -95,6 +120,58 @@ for secret in database-url admin-emails; do
         fail "deploy created a revision without a readable version of $secret"
     fi
 done
+
+# Rules 4.1.8 and 4.1.9: the import refuses anything but a digest, a ceremony number and a known mode, before gcloud.
+for refused in "$REPOSITORY:commit 99" "$REPOSITORY@$DIGEST 99th" "$REPOSITORY@$DIGEST ../99" "$REPOSITORY@$DIGEST 99 --force" \
+    "$REPOSITORY@$DIGEST 99 --apply --force --apply" "$REPOSITORY@$DIGEST 99 --apply,--force" "$REPOSITORY@$DIGEST"; do
+    # shellcheck disable=SC2086 # Each case is a list of arguments.
+    if run import-production $refused >/dev/null || [[ -s "$calls" ]]; then
+        fail "rule 4.1.8: import-production accepted '$refused', or called gcloud for it"
+    fi
+done
+
+# Rules 4.1.8 and 4.1.9: each mode runs the job on the digest, with the database URL pinned, and prints its report.
+for mode in "" "--apply" "--apply --force"; do
+    # shellcheck disable=SC2086 # An empty mode is no argument.
+    report=$(run import-production "$REPOSITORY@$DIGEST" 99 $mode) || fail "rule 4.1.8: import-production '$mode' failed"
+    job=$(job_call)
+    expected_args="import,/app/seasons/99.toml${mode:+,${mode// /,}}"
+    [[ "$job" == *" --image=$REPOSITORY@$DIGEST "* && "$job" == *" --args=$expected_args "* ]] ||
+        fail "rule 4.1.8: import-production '$mode' did not set the job's image and arguments: $job"
+    [[ "$job" == *" --set-secrets=DATABASE_URL=database-url:11 "* ]] ||
+        fail "rule 4.1.8: import-production '$mode' did not pin the database URL: $job"
+    grep --quiet '^gcloud run jobs executions describe gold-ballot-import-x7k2p .*status.succeededCount' "$calls" ||
+        fail "rule 4.1.8: import-production '$mode' did not read how the execution it started ended"
+    if grep --quiet -e '^gcloud run deploy ' -e '^gcloud run services ' "$calls"; then
+        fail "rule 4.1.9: import-production '$mode' touched the service"
+    fi
+    [[ "$report" == *"Season 99 is new."*"Written."* ]] ||
+        fail "rule 4.1.8: import-production '$mode' did not print the execution's report: $report"
+done
+
+# A job that fails fails the recipe, after its report.
+if report=$(GCLOUD_FAILED_EXECUTION=1 run import-production "$REPOSITORY@$DIGEST" 99 --apply); then
+    fail "rule 4.1.8: import-production succeeded where the job failed"
+fi
+[[ "$report" == *"Season 99 is new."*"gold-ballot: refused"* ]] || fail "rule 4.1.8: a failed job's report was not printed: $report"
+
+# A report that never reaches Cloud Logging fails the recipe, though the job succeeded.
+if GCLOUD_NO_LOGS=1 run import-production "$REPOSITORY@$DIGEST" 99 >/dev/null; then
+    fail "rule 4.1.8: import-production succeeded without printing the job's report"
+fi
+
+# Rule 4.1.8: without a readable database URL, no job runs.
+if GCLOUD_UNREADABLE_SECRET=database-url run import-production "$REPOSITORY@$DIGEST" 99 >/dev/null || [[ -n "$(job_call)" ]]; then
+    fail "rule 4.1.8: import-production ran the job without a readable version of database-url"
+fi
+
+# Rules 4.1.8 and 4.1.9: the workflow dry-runs, then applies behind the approval, and never deploys or waits on the freeze.
+grep --quiet --fixed-strings 'run: just import-production "$IMAGE" "$CEREMONY"' "$IMPORT_WORKFLOW" &&
+    grep --quiet --fixed-strings 'environment: production-import' "$IMPORT_WORKFLOW" &&
+    [[ $(grep --count 'environment:' "$IMPORT_WORKFLOW") == 1 ]] &&
+    grep --quiet --fixed-strings 'needs: [release, dry-run]' "$IMPORT_WORKFLOW" &&
+    ! grep --quiet -e 'just deploy' -e 'deploy-freeze' "$IMPORT_WORKFLOW" ||
+    fail "rules 4.1.8 and 4.1.9: the import workflow does not dry-run, then apply behind the approval, without deploying"
 
 if ((failures > 0)); then
     echo "$failures check(s) of the deploy recipes failed."

@@ -47,6 +47,25 @@ fn import(arguments: impl IntoIterator<Item = String>) -> Result<(), Box<dyn Err
         let database = postgres::connect(&database_url)
             .await
             .map_err(|error| format!("cannot connect to the database: {error}"))?;
+        // The import does not migrate: the service does as it starts. The production job may run a build newer than
+        // the service, before its deploy, or older, when a deploy migrated the database while an apply awaited approval.
+        let unmatched = postgres::unmatched_migrations(&database)
+            .await
+            .map_err(|error| format!("cannot read the database's migrations: {error}"))?;
+        if !unmatched.missing.is_empty() {
+            return Err(format!(
+                "refused: the database lacks the migrations {} of this build; deploy it first, so the service applies them",
+                versions(&unmatched.missing)
+            )
+            .into());
+        }
+        if !unmatched.unknown.is_empty() {
+            return Err(format!(
+                "refused: the database has the migrations {}, which this build lacks; import from the build that has them",
+                versions(&unmatched.unknown)
+            )
+            .into());
+        }
         match import_season(&season, command.mode, &PostgresStorage::new(database)).await {
             Ok(report) => {
                 print!("{}", report_text(&season, &report, command.mode));
@@ -59,6 +78,10 @@ fn import(arguments: impl IntoIterator<Item = String>) -> Result<(), Box<dyn Err
             Err(ImportError::Storage(error)) => Err(format!("the import failed: {error}").into()),
         }
     })
+}
+
+fn versions(versions: &[i64]) -> String {
+    versions.iter().map(i64::to_string).collect::<Vec<_>>().join(", ")
 }
 
 /// Runs the server until SIGTERM or SIGINT, then exports the telemetry still in memory (spec rule 2.4.4).

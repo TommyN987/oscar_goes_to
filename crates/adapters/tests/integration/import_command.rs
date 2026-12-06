@@ -195,3 +195,74 @@ async fn rule_4_1_6_a_refused_removal_exits_non_zero(database: sqlx::PgPool) {
         .unwrap();
     assert_eq!(picks, 1);
 }
+
+/// The production import may run a newer binary than the service, before the service has migrated the database:
+/// it refuses, and writes nothing (P4.5's choices).
+#[sqlx::test]
+async fn an_import_refuses_a_database_without_every_migration_it_carries(database: sqlx::PgPool) {
+    let database_url = database.connect_options().to_url_lossy().to_string();
+    let newest: i64 = sqlx::query_scalar(
+        "DELETE FROM _sqlx_migrations WHERE version = (SELECT max(version) FROM _sqlx_migrations) RETURNING version",
+    )
+    .fetch_one(&database)
+    .await
+    .unwrap();
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/98.toml");
+
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new(env!("CARGO_BIN_EXE_gold-ballot"))
+            .args(["import".as_ref(), fixture.as_os_str(), "--apply".as_ref()])
+            .env("DATABASE_URL", database_url)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{error}");
+    assert!(
+        error.contains(&newest.to_string()) && error.contains("deploy"),
+        "{error}"
+    );
+    assert!(output.stdout.is_empty());
+    let seasons: i64 = sqlx::query_scalar("SELECT count(*) FROM seasons")
+        .fetch_one(&database)
+        .await
+        .unwrap();
+    assert_eq!(seasons, 0);
+}
+
+/// An import whose build is older than the database's schema refuses too: an apply approved after a deploy has migrated
+/// the database would otherwise write with a binary that does not know the new schema (P4.5's choices).
+#[sqlx::test]
+async fn an_import_refuses_a_database_with_a_migration_it_lacks(database: sqlx::PgPool) {
+    let database_url = database.connect_options().to_url_lossy().to_string();
+    sqlx::query(
+        "INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time)
+         VALUES (99991231000000, 'from a newer build', true, '\\x00', 0)",
+    )
+    .execute(&database)
+    .await
+    .unwrap();
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/98.toml");
+
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new(env!("CARGO_BIN_EXE_gold-ballot"))
+            .args(["import".as_ref(), fixture.as_os_str(), "--apply".as_ref()])
+            .env("DATABASE_URL", database_url)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{error}");
+    assert!(error.contains("99991231000000"), "{error}");
+    let seasons: i64 = sqlx::query_scalar("SELECT count(*) FROM seasons")
+        .fetch_one(&database)
+        .await
+        .unwrap();
+    assert_eq!(seasons, 0);
+}
