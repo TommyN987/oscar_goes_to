@@ -6,7 +6,8 @@ import {
 	returnToFromButton,
 	sameOrigin,
 	signIn,
-	test
+	test,
+	UPCOMING
 } from './support.ts';
 
 const nameStep = 'What should we call you?';
@@ -42,8 +43,8 @@ test('rule 4.8.2.1: a first sign-in lands on the name step, which asks for a nam
 	await expect(page.getByRole('textbox', { name: 'Display name' })).toHaveValue(account.googleName);
 });
 
-// Rule 4.8.2.2 in part: P6.3 makes a valid name open the ballot, and changes this journey to end there.
-test('a valid name takes the player home', async ({ page }) => {
+// Rule 4.8.2.2 opens the ballot on a valid name (`picks.spec.ts`); while Upcoming, the ballot sends the player home.
+test('while Upcoming, a valid name takes the player home', UPCOMING, async ({ page }) => {
 	const account = newAccount();
 	await signIn(page, account);
 

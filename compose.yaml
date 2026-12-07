@@ -84,6 +84,7 @@ services:
       E2E_ORIGIN: https://edge
       GRAFANA_URL: http://grafana:3000
       E2E_RUN: ${E2E_RUN:-}
+      E2E_PHASE: ${E2E_PHASE:-}
       HOME: /tmp
       CI: ${CI:-}
     # As the Playwright documentation advises for Chromium in a container.

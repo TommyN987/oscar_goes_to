@@ -6,13 +6,23 @@
 /** Who opens a page: nobody signed in, a player who has no display name yet, one who has, or the admin. */
 export type Visitor = 'signed-out' | 'nameless' | 'named' | 'admin';
 
-export type RegisteredPage = { path: string; visitor: Visitor; heading: string };
+/**
+ * `upcoming` checks a page while the season is Upcoming, as one whose heading is that phase's own;
+ * any other page is checked while Open.
+ */
+export type RegisteredPage = {
+	path: string;
+	visitor: Visitor;
+	heading: string;
+	phase?: 'upcoming';
+};
 
 export const PAGES: RegisteredPage[] = [
 	{ path: '/sign-in', visitor: 'signed-out', heading: 'The ballot is yours.' },
 	{ path: '/privacy', visitor: 'signed-out', heading: 'What we keep, and who sees it.' },
 	{ path: '/name', visitor: 'nameless', heading: 'What should we call you?' },
-	{ path: '/', visitor: 'named', heading: 'The nominees aren’t in yet.' },
+	{ path: '/', visitor: 'named', heading: 'The nominees aren’t in yet.', phase: 'upcoming' },
+	{ path: '/picks/best-picture', visitor: 'named', heading: 'Best Picture' },
 	{ path: '/settings', visitor: 'named', heading: 'Settings' },
 	{ path: '/admin/players', visitor: 'admin', heading: 'Who’s in the room.' }
 ];

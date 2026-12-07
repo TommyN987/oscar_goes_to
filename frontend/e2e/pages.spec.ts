@@ -1,9 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import { PAGES } from './pages.ts';
-import { expect, test, visit } from './support.ts';
+import { expect, test, UPCOMING, visit } from './support.ts';
 
 for (const registered of PAGES) {
-	test.describe(registered.path, () => {
+	test.describe(registered.path, registered.phase === 'upcoming' ? UPCOMING : {}, () => {
 		if (registered.visitor !== 'signed-out') {
 			test('rule 4.5.1: a signed-out visit ends on sign-in', async ({ page }) => {
 				await page.goto(registered.path);

@@ -12,6 +12,7 @@ type LoadEvent = Parameters<typeof load>[0];
 const the99th = (phase: Season['phase']): Season => ({
 	ceremony: 99,
 	lock_at: '2027-03-14T23:00:00Z',
+	server_time: '2026-12-07T01:00:00Z',
 	nominations_on: null,
 	phase,
 	categories: []

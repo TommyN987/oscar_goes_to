@@ -1,7 +1,12 @@
 //! The current season: the public operation that reads it (spec rules 1.1.4, 4.1.12 and 4.6.2), its phase,
 //! and the players it leaves untouched (spec rule 1.6.5).
 
+use std::sync::Arc;
+
+use adapters::config::CanonicalOrigin;
+use adapters::http::{ApiState, router};
 use adapters::postgres::PostgresStorage;
+use adapters::telemetry::Telemetry;
 use application::admin_emails::AdminEmails;
 use application::season::current_season;
 use application::season_import::{ImportMode, import_season};
@@ -10,10 +15,11 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use domain::player::IdentityClaims;
 use domain::season::{Phase, Season};
+use domain::time::UtcInstant;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::support::{FakeClock, app, body_json, send, the_98th, the_99th};
+use crate::support::{APP_ORIGIN, FakeClock, app, body_json, send, the_98th, the_99th};
 
 /// 2026-03-15, the day of the 98th's lock at 23:00 UTC.
 const LOCK_DAY_OF_THE_98TH: i64 = 20_527;
@@ -79,6 +85,26 @@ async fn rule_1_1_4_the_current_season_is_the_one_with_the_highest_ceremony_numb
         categories[0],
         json!({ "key": "best-picture", "name": "Best Picture", "nominees": [] })
     );
+}
+
+/// The server's half of spec rule 4.2.8: the season carries the server's clock, so the page's countdown does not
+/// trust the viewer's. P6.3 closes the rule with the countdown's own test.
+#[sqlx::test]
+async fn the_season_carries_the_servers_clock_for_the_lock_countdown(database: PgPool) {
+    apply(&the_99th(), &database).await;
+    let state = ApiState::new(
+        PostgresStorage::new(database),
+        Arc::new(FakeClock::at(UtcInstant::from_millis_since_epoch(1_796_609_045_123))),
+        AdminEmails::none(),
+        CanonicalOrigin::parse(APP_ORIGIN).unwrap(),
+    );
+    let response = send(
+        &router(None, state, Telemetry::disabled()),
+        Request::get("/api/season").body(Body::empty()).unwrap(),
+    )
+    .await;
+
+    assert_eq!(body_json(response).await["server_time"], "2026-12-07T02:04:05.123Z");
 }
 
 #[sqlx::test]

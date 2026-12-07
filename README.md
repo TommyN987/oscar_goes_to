@@ -72,9 +72,12 @@ just ci            # check, smoke-image and e2e: everything CI runs
 ```
 
 `just e2e` runs Playwright in its own container, against the test image behind an HTTPS edge, so it installs no browser.
-Its database holds only the 99th season, which the image's own `import` writes from `seasons/99.toml`.
-The app exports its telemetry to the local Grafana; once the browsers are done, the `telemetry` project reads one trace back
-and scans every span of the run for personal data and secrets.
+Its database holds only the 99th season, which the image's own `import` writes in three phases, running each phase's tests:
+Upcoming from `seasons/99.toml`, then Open and Locked, with the 98th fixture's nominees and a lock 30 days ahead or a day back.
+A test tagged `@upcoming` or `@locked` runs only in that phase; an untagged one runs while Open.
+The app exports its telemetry to the local Grafana; after the Locked phase, the `telemetry` project reads one trace back
+and scans the run's spans and log lines for personal data and secrets: every trace in full, but for the SPA's own file
+requests, tens of thousands of one shape, of which it reads a sample of 1,000 from across the run.
 Arguments go to `playwright test`: `just e2e --project=webkit-360 e2e/journeys.spec.ts`.
 
 After changing an API handler, regenerate the contract and commit the result:

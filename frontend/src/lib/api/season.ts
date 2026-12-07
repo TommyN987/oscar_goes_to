@@ -4,6 +4,12 @@ import type { components } from './schema.d.ts';
 /** The current season: its categories and nominees, its phase, and when picks lock. */
 export type Season = components['schemas']['Season'];
 
+/** One category of the season, with its nominees in the season's order. */
+export type SeasonCategory = components['schemas']['SeasonCategory'];
+
+/** A nominee as a row shows it, in two lines (spec rule 4.1.12). */
+export type SeasonNominee = components['schemas']['SeasonNominee'];
+
 /**
  * Reads the current season, the one with the highest ceremony number (spec rule 1.1.4); anyone may read it
  * (spec rule 4.6.2). Null while no season is stored; any other failure throws.

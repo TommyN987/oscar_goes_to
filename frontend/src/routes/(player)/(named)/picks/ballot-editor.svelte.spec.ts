@@ -206,6 +206,20 @@ it('reverts a pick the server refused for want of a session, and hands the page 
 	expect(signedOut).toEqual([true]);
 });
 
+it('settles once no write is in flight, with the status then', async () => {
+	const server = heldServer();
+	const editor = new BallotEditor(ballot, { save: server.save, onSignedOut: () => {} });
+
+	expect(await editor.settled()).toBe('saved');
+	editor.choose('directing', 'will_win', 'chloe-zhao');
+	editor.choose('editing', 'will_win', 'sinners');
+	const settling = editor.settled();
+	await server.answer(server.held[0]);
+	await server.answer(server.held[0], { kind: 'failed', message: 'Something went wrong.' });
+
+	expect(await settling).toBe('failed');
+});
+
 /** A pick write the stand-in server holds until the test answers it. */
 type HeldWrite = {
 	category: string;

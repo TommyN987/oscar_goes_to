@@ -13,7 +13,7 @@
 	import { resolve } from '$app/paths';
 	import Notice, { type NoticeContent } from '#lib/ui/Notice.svelte';
 	import { ceremonyName } from '#lib/ui/ceremony.ts';
-	import { gameLinks } from './navigation.ts';
+	import { currentMarker, gameLinks } from './navigation.ts';
 
 	/**
 	 * The app's shell around every page but the two-panel ones: the navigation, the page, and the footer
@@ -95,13 +95,14 @@
 			>
 				{#each links as link (link.route)}
 					{@const href = resolve(link.route)}
+					{@const current = currentMarker(href, currentPath)}
 					<a
 						class={[
 							'flex items-center border-y-2 border-transparent py-3 font-medium',
-							href === currentPath && 'border-b-primary text-primary'
+							current && 'border-b-primary text-primary'
 						]}
 						{href}
-						aria-current={href === currentPath ? 'page' : undefined}
+						aria-current={current}
 					>
 						{link.label}
 					</a>

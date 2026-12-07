@@ -11,6 +11,7 @@
 <script lang="ts">
 	import { calendarDay, calendarDayShort } from '#lib/ui/calendar-date.ts';
 	import { ceremonyTitle } from '#lib/ui/ceremony.ts';
+	import DarkBanner from '#lib/ui/DarkBanner.svelte';
 	import { lockDay, lockTime } from '#lib/ui/instant.ts';
 
 	/**
@@ -42,18 +43,7 @@
 		<p class="text-lg text-muted">The ballot opens as soon as they are announced.</p>
 	</div>
 
-	<div
-		class="flex flex-col gap-6 bg-neutral p-6 text-neutral-content sm:flex-row sm:items-center sm:justify-between lg:p-9"
-	>
-		<div class="flex flex-col gap-2">
-			<p class="text-xs font-medium tracking-[0.1em] text-primary uppercase">Mark your calendar</p>
-			<p class="text-lg">{banner.sentence}</p>
-		</div>
-		<!-- The figure repeats a day the sentence gives, so a screen reader skips it. -->
-		<p aria-hidden="true" class="font-display text-3xl whitespace-nowrap text-primary">
-			{banner.figure}
-		</p>
-	</div>
+	<DarkBanner eyebrow="Mark your calendar" sentence={banner.sentence} figure={banner.figure} />
 
 	<div class="flex flex-col gap-4">
 		<p class="text-xs font-medium tracking-[0.1em] text-muted uppercase">

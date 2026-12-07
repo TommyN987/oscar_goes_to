@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ceremonyStart, lockDay, lockTime } from './instant.ts';
+import { ceremonyDay, ceremonyStart, lockDay, lockTime } from './instant.ts';
 
 const lockOfThe99th = '2027-03-14T23:00:00Z';
 
@@ -37,4 +37,9 @@ it.each([
 	['2027-03-14T16:00:00Z', 'Sunday, March 14, 2027 / 12 PM ET']
 ])('a lock at %s reads "%s"', (lockAt, start) => {
 	expect(ceremonyStart(lockAt)).toBe(start);
+});
+
+it('the ceremony’s day is its date in Eastern time wherever the viewer is, as the Academy gives it (O2)', () => {
+	expect(ceremonyDay('2027-03-14T23:00:00Z')).toBe('March 14, 2027');
+	expect(ceremonyDay('2027-03-15T03:30:00Z')).toBe('March 14, 2027');
 });
