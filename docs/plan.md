@@ -203,6 +203,17 @@ Needs P2.5 and P1.2.
     A nominee carries a credit in acting, directing, the screenplays, score, song (its writers) and international feature (its country);
     elsewhere the names are left out, as rule 4.1.1's notes say for the crafts.
 - P4.2 adds a folder check to `scripts/check-architecture.sh`: `frontend/`, `seasons/` and `docs/` at the root, the folders rule 2.1.1 names.
+- P6.2's choices, with Tommy's approval on 2026-12-07:
+  - `BallotEditor` in `routes/(player)/(named)/picks/ballot-editor.svelte.ts` is the one rune module; P6.3's page owns it.
+    It takes `choose(category, kind, nominee | null)`; when a press clears a pick is P6.3's (4.2.4);
+  - the editor is handed `save`, `setPick` in the app, so its tests pass a stand-in that holds, reorders and fails writes;
+    `.claude/rules/frontend.md` names it as the second stand-in beside the load-error test;
+  - a failure outranks a save in flight in the one status; retry resends the latest press of every failed pick,
+    and a new press of a failed pick replaces its failure;
+  - until P6.5, a lock refusal is a failure like any other; signed-out reverts and goes to the page through `onSignedOut`;
+  - the failure reads the prototype's "Couldn’t save your pick." with "Try again", not the server's message;
+  - 4.2.5, 4.2.6, 1.2.8 and 6.4.2 close here: the revert is proven on `pickOf`, which P6.3's toggles render,
+    and the server of 4.2.6 is the stand-in, as the container cannot be slowed on demand.
 - P6.1's choices, with Tommy's approval on 2026-12-06:
   - `GET /api/ballot` answers the current season's ceremony and the caller's picks by key;
     `PUT /api/ballot/{category}/{kind}` sets a pick with `{"nominee": "<key>"}` or clears it with `null`, and refuses a body without `nominee`;

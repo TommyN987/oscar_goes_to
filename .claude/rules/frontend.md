@@ -55,7 +55,8 @@ paths:
 - Leaf components are tested in Vitest browser mode with props only, in a `*.svelte.spec.ts` file beside the component.
 - Pure functions, such as those in `src/lib/session`, are tested without a browser, in a `*.spec.ts` file beside them (the `unit` project).
 - The functions in `src/lib/api` are tested in the browser project, where the client's relative paths resolve, with the stand-in `fetch` of `src/lib/api/stub-fetch.ts`.
-  Beside them, only the load-error test below stands in for the API.
+  Beside them, two tests stand in for the API: the load-error test below, and the ballot editor's,
+  which hand it a `save` that holds, reorders and fails writes, as rules 1.2.8, 4.2.6 and 6.4.2 ask (P6.2).
 - Pages are tested by Playwright against the real container. There are no API mocks, but one:
   the load-error test of `e2e/shell.spec.ts` answers `/api/session` with 500, as the container cannot fail on demand.
   A new page joins the registry in `frontend/e2e/pages.ts` in its own slice, which runs the shared checks on it; `just e2e` runs the suite.
