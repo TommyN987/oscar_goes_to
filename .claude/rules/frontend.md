@@ -62,6 +62,8 @@ paths:
 - Pages are tested by Playwright against the real container. There are no API mocks, but one:
   the load-error test of `e2e/shell.spec.ts` answers `/api/session` with 500, as the container cannot fail on demand.
   A new page joins the registry in `frontend/e2e/pages.ts` in its own slice, which runs the shared checks on it; `just e2e` runs the suite.
+  A state the registry's visit cannot reach, such as "Your ballot" with picks, gets the same checks in its journey,
+  through `expectFitsAndScansClean` in `e2e/support.ts`.
 - The suite meets the 99th in three phases, Upcoming, Open, then Locked, each imported by `scripts/e2e.sh`.
   A test that needs Upcoming or Locked carries `UPCOMING` or `LOCKED` from `e2e/support.ts`; an untagged test runs while Open.
   A registry entry whose page shows Upcoming's own content says `phase: 'upcoming'`.

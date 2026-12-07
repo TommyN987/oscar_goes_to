@@ -203,6 +203,23 @@ Needs P2.5 and P1.2.
     A nominee carries a credit in acting, directing, the screenplays, score, song (its writers) and international feature (its country);
     elsewhere the names are left out, as rule 4.1.1's notes say for the crafts.
 - P4.2 adds a folder check to `scripts/check-architecture.sh`: `frontend/`, `seasons/` and `docs/` at the root, the folders rule 2.1.1 names.
+- P6.4's choices, with Tommy's approval on 2026-12-07:
+  - while Open, home is "Your ballot"; Locked and Complete keep the API status until P6.5 brings the sealed view,
+    as "Your ballot" has Edit links, which rule 4.2.15 forbids from the lock on;
+  - its two tabs are the WAI-ARIA tabs pattern, with arrow keys; the open tab is the page's state, not the URL's,
+    and "Your picks" opens first;
+  - on a phone each row stacks its cells, each with its column's label, as the prototype draws it,
+    so the Edit link stays in view;
+  - on a complete ballot the guidance panel loses "N categories to go" with its button (rule 4.2.12),
+    and keeps its opening paragraph and "No final submission needed. Every pick saves automatically.";
+  - "How it works" is one component beside home, on the empty ballot (rule 4.2.13) and on the Upcoming notice,
+    as the prototype draws it there;
+  - the summary reads "No predictions yet" whenever no category has a will-win pick; a ballot with favorites only
+    shows the tabs, as only a ballot without any pick is empty (rule 4.2.13);
+  - a tab without rows reads "No predictions yet. A category joins this tab once you pick who will win."
+    or "Every category has a prediction." (review of P6.4);
+  - the server's clock, which the lock notice counts down from, moves to `lib/ui` as the ballot's pages and home both use it;
+    each new reading of the season sets it again (review of P6.4).
 - P6.3's choices, with Tommy's approval on 2026-12-07:
   - the end-to-end run meets the 99th in three phases, each through the image's own import: Upcoming from `seasons/99.toml`,
     Open with the 98th fixture's nominees and a lock 30 days on, Locked with a lock a day back (`scripts/e2e.sh`).

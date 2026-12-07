@@ -46,11 +46,10 @@ test(
 		await page.goto('/');
 
 		await expect(page.getByText('24 categories', { exact: true })).toBeVisible();
-		await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(24);
+		const categories = page.getByRole('list', { name: '24 categories' }).getByRole('listitem');
+		await expect(categories).toHaveCount(24);
 		await expect(page.getByRole('main').getByText('Awaiting nominees')).toHaveCount(24);
-		await expect(page.getByRole('main').getByRole('listitem').first()).toContainText(
-			'Best Picture'
-		);
+		await expect(categories.first()).toContainText('Best Picture');
 		await expect(page.getByText(/^Nominations: Thursday, January 21, 2027\./)).toBeVisible();
 	}
 );

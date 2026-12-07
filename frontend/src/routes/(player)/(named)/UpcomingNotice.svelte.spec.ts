@@ -70,12 +70,20 @@ it('rule 4.8.3.3: the page lists the category names in the season’s order, eac
 	await render(UpcomingNotice, { season: the99th });
 
 	await expect.element(page.getByText('3 categories', { exact: true })).toBeVisible();
+	const list = page.getByRole('list', { name: '3 categories' });
 	// Tailwind's reset takes the markers off, and Safari then drops the list's role unless it is given.
-	await expect.element(page.getByRole('list')).toHaveAttribute('role', 'list');
-	const rows = page.getByRole('listitem').elements();
+	await expect.element(list).toHaveAttribute('role', 'list');
+	const rows = list.getByRole('listitem').elements();
 	expect(rows.map((row) => row.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
 		'01 Best Picture Awaiting nominees',
 		'02 Directing Awaiting nominees',
 		'03 Casting Awaiting nominees'
 	]);
+});
+
+it('the notice shows "How it works" beside the categories (P6.4’s choices)', async () => {
+	await render(UpcomingNotice, { season: the99th });
+
+	await expect.element(page.getByText('How it works', { exact: true })).toBeVisible();
+	await expect.element(page.getByText('Call the winner', { exact: true })).toBeVisible();
 });
