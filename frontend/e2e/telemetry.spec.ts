@@ -1,11 +1,29 @@
 import { expect, request, test } from '@playwright/test';
-import { openDataSource, readRunLogs, readTrace, searchRun, type Span } from './grafana.ts';
+import {
+	openDataSource,
+	readRunLogs,
+	readTrace,
+	runWindowInSeconds,
+	searchRun,
+	type Span
+} from './grafana.ts';
 import { newAccount, sameOrigin } from './support.ts';
 
 // The telemetry of the run, read back from the local Grafana once every browser project has finished.
 
-/** More traces than any run makes; a search that fills it might have left some out. */
+/** More traces than any run makes but of its own files; a search that fills it might have left some out. */
 const RUN_LIMIT = 20_000;
+/**
+ * A request for one of the SPA's own files: the app traces it with the route `unmatched`, as one server span with
+ * no handler below it. A run makes tens of thousands, all of one shape, so the scan reads a sample of them, from
+ * each quarter of the run, and every other trace in full (Tommy's ruling of 2026-12-07, review of P6.3).
+ */
+const FILE_REQUEST = 'span.http.route = "unmatched"';
+/** A span no file request has: an API request's, or one below any request, or one of a trace no request started. */
+const NOT_A_FILE_REQUEST = '(span.http.route != "unmatched" || span:kind != server)';
+/** File requests read, a quarter from each quarter of the run. */
+const FILE_SAMPLE = 1_000;
+const FILE_SLICES = 4;
 /** Loki's most lines per query; a run logs a few dozen. */
 const LOG_LIMIT = 5_000;
 /** Traces read at once. */
@@ -74,7 +92,7 @@ test('rules 2.7.6 and 6.5.6: no span or log line of the run holds an email, a na
 	// A trace still on its way during one search shows up in the next: the scan ends when a search finds nothing new.
 	const read = new Set<string>();
 	for (let round = 1; ; round += 1) {
-		const ids = await searchRun(tempo, [], RUN_LIMIT);
+		const ids = await searchRun(tempo, [NOT_A_FILE_REQUEST], RUN_LIMIT);
 		expect(ids.length, 'the search returned every trace of the run').toBeLessThan(RUN_LIMIT);
 		const unread = ids.filter((id) => !read.has(id));
 		if (unread.length === 0) {
@@ -92,6 +110,17 @@ test('rules 2.7.6 and 6.5.6: no span or log line of the run holds an email, a na
 			}
 		}
 	}
+	const fileRequests = await sampleFileRequests(tempo);
+	test.setTimeout(test.info().timeout + fileRequests.length * 30);
+	for (let start = 0; start < fileRequests.length; start += READ_BATCH) {
+		const traces = await Promise.all(
+			fileRequests.slice(start, start + READ_BATCH).map((id) => readTrace(tempo, id))
+		);
+		for (const trace of traces) {
+			read.add(trace.id);
+			leaks.push(...leaksIn(`trace ${trace.id}`, trace.text, forbidden));
+		}
+	}
 	await tempo.dispose();
 
 	const loki = await openDataSource('loki');
@@ -102,10 +131,25 @@ test('rules 2.7.6 and 6.5.6: no span or log line of the run holds an email, a na
 
 	test.info().annotations.push({
 		type: 'scanned',
-		description: `${read.size} traces and ${logs.lines} log lines`
+		description: `${read.size} traces, ${fileRequests.length} of them file requests, and ${logs.lines} log lines`
 	});
 	expect(leaks).toEqual([]);
 });
+
+/** The IDs of a sample of the run's file requests, an equal share from each slice of its time. */
+async function sampleFileRequests(tempo: Parameters<typeof searchRun>[0]): Promise<string[]> {
+	const { start, end } = runWindowInSeconds();
+	const slice = Math.ceil((end - start) / FILE_SLICES);
+	const samples = await Promise.all(
+		Array.from({ length: FILE_SLICES }, (_, index) =>
+			searchRun(tempo, [FILE_REQUEST], FILE_SAMPLE / FILE_SLICES, {
+				start: start + index * slice,
+				end: Math.min(end, start + (index + 1) * slice)
+			})
+		)
+	);
+	return [...new Set(samples.flat())];
+}
 
 /**
  * Signs a new account in and asks who is signed in, then brings Google's answer back, as the browser would,

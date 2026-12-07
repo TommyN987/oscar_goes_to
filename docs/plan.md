@@ -203,6 +203,31 @@ Needs P2.5 and P1.2.
     A nominee carries a credit in acting, directing, the screenplays, score, song (its writers) and international feature (its country);
     elsewhere the names are left out, as rule 4.1.1's notes say for the crafts.
 - P4.2 adds a folder check to `scripts/check-architecture.sh`: `frontend/`, `seasons/` and `docs/` at the root, the folders rule 2.1.1 names.
+- P6.3's choices, with Tommy's approval on 2026-12-07:
+  - the end-to-end run meets the 99th in three phases, each through the image's own import: Upcoming from `seasons/99.toml`,
+    Open with the 98th fixture's nominees and a lock 30 days on, Locked with a lock a day back (`scripts/e2e.sh`).
+    A test tagged `@upcoming` or `@locked` runs only in that phase, an untagged one while Open; telemetry runs after Locked.
+    This settles how the ballot tests get an open season (Q2 of the P4.4 review);
+  - `GET /api/season` answers `server_time`, the clock its phase was judged at; the page counts down to the lock from it,
+    moved on by the browser's elapsed time (4.2.8);
+  - `/picks` opens the first category, `/picks/{category}` shows one, and an unknown key is not found;
+    every phase but Open sends the ballot's pages home until P6.5 brings the sealed view;
+  - the picks layout holds the one `BallotEditor`, handed to each category page through Svelte context,
+    so a save in flight outlives a move between categories;
+  - a valid name opens `/picks` (4.8.2.2);
+  - a toggle is named "Will win: {headline}", and adds ", {second line}" only where two nominees of its category share the headline;
+  - the first category has no Previous; Next on the last opens "Your ballot";
+  - moving from one category to another puts the focus on the new one's heading, so a keyboard user reaches its toggles
+    at once; arriving from elsewhere keeps SvelteKit's reset to the top (asked when the keyboard journey crawled through
+    the 24 links of the category list at desktop width);
+  - the Dark banner moves to `lib/ui/DarkBanner.svelte`, as the Upcoming notice and the ballot both draw it;
+    its figure restates the sentence, so a screen reader skips it, the countdown included;
+  - a player who leaves the ballot's pages with a save in flight waits for it: all saved, the move goes on;
+    a failure keeps them on the category, where it shows (6.4.2; finding M1 of the review);
+  - the eyebrow gives the ceremony's day in Eastern time, "March 14, 2027", as the sign-in panel does (O2);
+    the lock notice gives the lock in the viewer's zone (6.1.2).
+  - the privacy scan of the run's telemetry (2.7.6, 6.5.6) reads every trace in full but the SPA's own file requests,
+    tens of thousands of one shape with no handler, of which it reads 1,000 from across the run (Q10 of the P6.3 review).
 - P6.2's choices, with Tommy's approval on 2026-12-07:
   - `BallotEditor` in `routes/(player)/(named)/picks/ballot-editor.svelte.ts` is the one rune module; P6.3's page owns it.
     It takes `choose(category, kind, nominee | null)`; when a press clears a pick is P6.3's (4.2.4);

@@ -48,6 +48,19 @@ export function lockDay(lockAt: string, timeZone?: string): string {
 }
 
 /**
+ * "March 14, 2027": the ceremony's day as the Academy gives it, in Eastern time wherever the viewer is (O2),
+ * for a page's eyebrow; its time of day is given in the viewer's zone where it matters, as the lock.
+ */
+export function ceremonyDay(lockAt: string): string {
+	const parts = partsOf(
+		lockAt,
+		{ month: 'long', day: 'numeric', year: 'numeric' },
+		'America/New_York'
+	);
+	return `${parts.month} ${parts.day}, ${parts.year}`;
+}
+
+/**
  * The ceremony's start as the Academy announces it, in Eastern time wherever the viewer is (open question O2,
  * decided on 2026-12-05): "Sunday, March 14, 2027 / 7 PM ET". The lock instant is the ceremony's start.
  */

@@ -61,6 +61,19 @@ it('rule 4.5.3 in part: an open season links "Your ballot", marked as the curren
 	await expect.element(ballot).toHaveAttribute('aria-current', 'page');
 });
 
+it('rule 4.5.3 in part: on a category of the ballot, "Make your picks" is marked as its section, not as the page, and "Your ballot" is not marked', async () => {
+	const { screen } = await renderShell();
+	await screen.rerender({ currentPath: '/picks/directing' });
+	const navigation = banner().getByRole('navigation');
+
+	await expect
+		.element(navigation.getByRole('link', { name: 'Make your picks' }))
+		.toHaveAttribute('aria-current', 'true');
+	await expect
+		.element(navigation.getByRole('link', { name: 'Your ballot' }))
+		.not.toHaveAttribute('aria-current');
+});
+
 it('rule 4.5.4: the name opens Settings and Sign out, and a player sees no Admin entry', async () => {
 	await renderShell();
 

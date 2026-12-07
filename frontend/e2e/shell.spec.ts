@@ -1,7 +1,16 @@
 import type { Page } from '@playwright/test';
-import { chooseName, expect, newAccount, newAdmin, signIn, test } from './support.ts';
+import {
+	chooseName,
+	expect,
+	LOCKED,
+	newAccount,
+	newAdmin,
+	signIn,
+	test,
+	UPCOMING
+} from './support.ts';
 
-/** The run seeds the 99th without nominees (`scripts/e2e.sh`), so the season is Upcoming. */
+/** The run meets the 99th Upcoming, then Open, then Locked (`scripts/e2e.sh`); a test that needs one phase carries its tag. */
 
 const banner = (page: Page) => page.getByRole('banner');
 
@@ -103,18 +112,37 @@ test('rule 4.7.4: with the 99th seeded, the navigation reads "99th Academy Award
 	await expect(banner(page).getByText('99th Academy Awards')).toBeVisible();
 });
 
-test('rule 4.8.3.4: the Upcoming 99th shows no game link; the wordmark, the season label and the name menu do', async ({
+test(
+	'rule 4.8.3.4: the Upcoming 99th shows no game link; the wordmark, the season label and the name menu do',
+	UPCOMING,
+	async ({ page }) => {
+		const account = await signInNamed(page);
+
+		await expect(banner(page).getByRole('link')).toHaveCount(1);
+		await expect(banner(page).getByRole('link', { name: 'The Gold Ballot' })).toBeVisible();
+		await expect(banner(page).getByText(account.googleName)).toBeVisible();
+		// The label shows from 1024 px; the phone frame leaves it out (P5.1's choices).
+		if ((page.viewportSize()?.width ?? 0) >= 1024) {
+			await expect(banner(page).getByText('99th Academy Awards')).toBeVisible();
+		}
+	}
+);
+
+test('rule 4.5.3: while Open, the navigation links "Make your picks" and "Your ballot"', async ({
 	page
 }) => {
-	const account = await signInNamed(page);
+	await signInNamed(page);
+	const navigation = banner(page).getByRole('navigation');
 
-	await expect(banner(page).getByRole('link')).toHaveCount(1);
-	await expect(banner(page).getByRole('link', { name: 'The Gold Ballot' })).toBeVisible();
-	await expect(banner(page).getByText(account.googleName)).toBeVisible();
-	// The label shows from 1024 px; the phone frame leaves it out (P5.1's choices).
-	if ((page.viewportSize()?.width ?? 0) >= 1024) {
-		await expect(banner(page).getByText('99th Academy Awards')).toBeVisible();
-	}
+	await expect(navigation.getByRole('link', { name: 'Make your picks' })).toBeVisible();
+	await expect(navigation.getByRole('link', { name: 'Your ballot' })).toBeVisible();
+});
+
+test('rule 4.5.3: a locked season shows no "Make your picks" link', LOCKED, async ({ page }) => {
+	await signInNamed(page);
+
+	await expect(banner(page).getByRole('link', { name: 'Your ballot' })).toBeVisible();
+	await expect(banner(page).getByRole('link', { name: 'Make your picks' })).toHaveCount(0);
 });
 
 test('rule 4.8.10.5: a forced server error renders the error page inside the shell', async ({

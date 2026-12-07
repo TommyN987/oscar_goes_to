@@ -26,6 +26,10 @@ pub struct Season {
     phase: SeasonPhase,
     /// In the season's order.
     categories: Vec<SeasonCategory>,
+    /// The server's clock when it read the season, in RFC 3339, UTC: a page counts down to the lock from it,
+    /// not from the viewer's clock (spec rule 4.2.8).
+    #[schema(format = DateTime)]
+    server_time: String,
 }
 
 /// Where the season stands, derived from the clock and the results (spec rule 1.1.5).
@@ -97,6 +101,7 @@ impl TryFrom<CurrentSeason> for Season {
                 Phase::Complete => SeasonPhase::Complete,
             },
             categories,
+            server_time: rfc_3339(current.read_at)?,
         })
     }
 }

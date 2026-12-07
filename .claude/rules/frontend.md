@@ -34,6 +34,8 @@ paths:
 - Only `src/lib/api` holds the API client instance; everything else imports its operation functions. ESLint enforces this.
   Generated types may be imported anywhere.
 - Pages fetch and own state. Leaf components take props and emit events.
+  The ballot's pages share one `BallotEditor`, the rune module: `picks/+layout.svelte` holds it and hands it to each
+  category page through the context of `picks/ballot-editing.ts`, so a save in flight outlives a move between categories.
 
 ## Styling
 
@@ -60,6 +62,9 @@ paths:
 - Pages are tested by Playwright against the real container. There are no API mocks, but one:
   the load-error test of `e2e/shell.spec.ts` answers `/api/session` with 500, as the container cannot fail on demand.
   A new page joins the registry in `frontend/e2e/pages.ts` in its own slice, which runs the shared checks on it; `just e2e` runs the suite.
+- The suite meets the 99th in three phases, Upcoming, Open, then Locked, each imported by `scripts/e2e.sh`.
+  A test that needs Upcoming or Locked carries `UPCOMING` or `LOCKED` from `e2e/support.ts`; an untagged test runs while Open.
+  A registry entry whose page shows Upcoming's own content says `phase: 'upcoming'`.
 - Every page defines its loading, empty and error states, each with a component test (spec rule 6.4.5).
 - A `<section>` or `<aside>` takes no `aria-labelledby`: under the accessibility scan, Firefox's content process crashed
   on such a page about one time in nine (review of P3.11). The shared page check refuses one; a `<dialog>` keeps its name.

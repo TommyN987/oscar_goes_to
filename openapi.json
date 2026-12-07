@@ -1278,7 +1278,8 @@
           "lock_at",
           "nominations_on",
           "phase",
-          "categories"
+          "categories",
+          "server_time"
         ],
         "properties": {
           "categories": {
@@ -1309,6 +1310,11 @@
           },
           "phase": {
             "$ref": "#/components/schemas/SeasonPhase"
+          },
+          "server_time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The server's clock when it read the season, in RFC 3339, UTC: a page counts down to the lock from it,\nnot from the viewer's clock (spec rule 4.2.8)."
           }
         }
       },

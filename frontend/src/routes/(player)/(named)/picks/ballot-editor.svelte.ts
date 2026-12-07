@@ -42,6 +42,8 @@ export class BallotEditor {
 	#slots: Record<string, PickSlot> = $state({});
 	readonly #save: SavePick;
 	readonly #onSignedOut: (ended: boolean) => void;
+	/** Who waits for the writes in flight to end; told the status then. */
+	#settling: ((status: SaveStatus) => void)[] = [];
 
 	constructor(ballot: Ballot, ports: { save: SavePick; onSignedOut: (ended: boolean) => void }) {
 		this.#save = ports.save;
@@ -80,6 +82,18 @@ export class BallotEditor {
 				this.choose(slot.category, slot.kind, slot.failedPress);
 			}
 		}
+	}
+
+	/**
+	 * Resolves with the status once there is nothing left to wait for: `failed` at once while a pick has failed,
+	 * since the player must see it; otherwise `saved` once no write is in flight.
+	 * A page that is leaving the ballot waits for it, so no failure goes unseen (spec rule 6.4.2).
+	 */
+	settled(): Promise<SaveStatus> {
+		if (this.status !== 'saving') {
+			return Promise.resolve(this.status);
+		}
+		return new Promise((resolve) => this.#settling.push(resolve));
 	}
 
 	/** A failure outranks a save in flight, so a later save never hides it (spec rule 6.4.2). */
@@ -122,6 +136,18 @@ export class BallotEditor {
 			slot.queued = undefined;
 		}
 		slot.sending = false;
+		this.#tellSettled();
+	}
+
+	/** Tells each waiter the status once the last write in flight has ended. */
+	#tellSettled() {
+		if (Object.values(this.#slots).some((slot) => slot.sending)) {
+			return;
+		}
+		const status = this.status;
+		for (const resolve of this.#settling.splice(0)) {
+			resolve(status);
+		}
 	}
 
 	/**

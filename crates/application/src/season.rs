@@ -4,6 +4,7 @@ use std::error::Error;
 
 use domain::results::{ResultRefusal, Results};
 use domain::season::{Phase, Season};
+use domain::time::UtcInstant;
 
 use crate::clock::Clock;
 use crate::storage::{SeasonStore, StorageError};
@@ -13,6 +14,8 @@ use crate::storage::{SeasonStore, StorageError};
 pub struct CurrentSeason {
     pub season: Season,
     pub phase: Phase,
+    /// The clock's reading the phase was judged at, which a page counts down to the lock from (spec rule 4.2.8).
+    pub read_at: UtcInstant,
 }
 
 /// Reads the current season, the one with the highest ceremony number (spec rule 1.1.4), and derives its phase
@@ -43,5 +46,6 @@ pub async fn current_season(
     Ok(Some(CurrentSeason {
         season: stored.season,
         phase,
+        read_at: now,
     }))
 }

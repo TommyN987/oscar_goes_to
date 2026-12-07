@@ -18,8 +18,8 @@
 	let saving = $state(false);
 
 	/**
-	 * Saves the name. Once it is the player's, the root layout reads the player again, so the guard of the
-	 * named pages lets them through (plan item P6.3 makes this open the ballot, spec rule 4.8.2.2).
+	 * Saves the name, then opens the ballot (spec rule 4.8.2.2), which sends the player home outside the Open phase.
+	 * Once the name is the player's, the root layout reads the player again, so the guard of the named pages lets them through.
 	 */
 	async function takeSeat(displayName: string) {
 		saving = true;
@@ -28,8 +28,7 @@
 		try {
 			const outcome = await setDisplayName(displayName);
 			if (outcome.kind === 'saved') {
-				// `/(player)/(named)` is the route ID of home, `/`.
-				await goto(resolve('/(player)/(named)'), { invalidate: [SESSION_DEPENDENCY] });
+				await goto(resolve('/(player)/(named)/picks'), { invalidate: [SESSION_DEPENDENCY] });
 			} else if (outcome.kind === 'signed-out') {
 				// The answer has cleared the cookie, so the session's end travels in the address (spec rule 6.4.4).
 				await goto(resolve(signInPageFor(page.url, outcome.ended)));

@@ -392,6 +392,12 @@ export interface components {
              */
             nominations_on: string | null;
             phase: components["schemas"]["SeasonPhase"];
+            /**
+             * Format: date-time
+             * @description The server's clock when it read the season, in RFC 3339, UTC: a page counts down to the lock from it,
+             *     not from the viewer's clock (spec rule 4.2.8).
+             */
+            server_time: string;
         };
         SeasonCategory: {
             key: string;

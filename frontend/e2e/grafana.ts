@@ -35,8 +35,11 @@ function runStart(): number {
 	return Number(run);
 }
 
+/** A span of time to search, in seconds since the epoch. */
+export type Window = { start: number; end: number };
+
 /** From a minute before the run, for clock skew, to a minute from now. */
-function runWindowInSeconds(): { start: number; end: number } {
+export function runWindowInSeconds(): Window {
 	return { start: runStart() - 60, end: Math.ceil(Date.now() / 1000) + 60 };
 }
 
@@ -49,12 +52,14 @@ export async function openDataSource(uid: 'tempo' | 'loki'): Promise<APIRequestC
 /**
  * The IDs of this run's traces that hold, for each of `spans`, a span matching that TraceQL condition,
  * such as `name = "GET /api/session"`; with none, all its traces. The spans need not nest.
- * Tempo leaves out the last few seconds, so a caller polls for what it just caused.
+ * It searches the whole run, or `window` within it. Tempo leaves out the last few seconds, so a caller polls
+ * for what it just caused.
  */
 export async function searchRun(
 	tempo: APIRequestContext,
 	spans: string[],
-	limit = 20
+	limit = 20,
+	window: Window = runWindowInSeconds()
 ): Promise<string[]> {
 	const ofRun = `resource.e2e.run = "${run}"`;
 	const query =
@@ -62,7 +67,7 @@ export async function searchRun(
 			? `{ ${ofRun} }`
 			: spans.map((condition) => `{ ${ofRun} && ${condition} }`).join(' && ');
 	const answer = await tempo.get('api/search', {
-		params: { q: query, ...runWindowInSeconds(), limit, spss: 1 }
+		params: { q: query, ...window, limit, spss: 1 }
 	});
 	expect(answer.status(), await answer.text()).toBe(200);
 	const found = (await answer.json()) as { traces?: { traceID: string }[] };

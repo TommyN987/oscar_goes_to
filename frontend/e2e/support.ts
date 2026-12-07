@@ -35,6 +35,13 @@ export const test = base.extend<{ policyViolations: string[] }>({
 
 export { expect };
 
+/**
+ * The run meets the 99th in three phases, in order: Upcoming, Open, then Locked (`scripts/e2e.sh`).
+ * A test that needs Upcoming or Locked carries that phase's tag and runs only in it; an untagged test runs while Open.
+ */
+export const UPCOMING = { tag: '@upcoming' };
+export const LOCKED = { tag: '@locked' };
+
 /** A Google account no other test uses, whose Google name the name step offers. */
 export type Account = { subject: string; email: string; googleName: string };
 
