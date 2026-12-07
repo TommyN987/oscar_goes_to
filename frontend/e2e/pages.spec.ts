@@ -1,9 +1,11 @@
-import AxeBuilder from '@axe-core/playwright';
 import { PAGES } from './pages.ts';
-import { expect, test, UPCOMING, visit } from './support.ts';
+import { expect, expectFitsAndScansClean, test, UPCOMING, visit } from './support.ts';
 
 for (const registered of PAGES) {
-	test.describe(registered.path, registered.phase === 'upcoming' ? UPCOMING : {}, () => {
+	// A path registered in two phases, as home is, gets a title for each.
+	const title =
+		registered.phase === undefined ? registered.path : `${registered.path} (${registered.phase})`;
+	test.describe(title, registered.phase === 'upcoming' ? UPCOMING : {}, () => {
 		if (registered.visitor !== 'signed-out') {
 			test('rule 4.5.1: a signed-out visit ends on sign-in', async ({ page }) => {
 				await page.goto(registered.path);
@@ -29,30 +31,8 @@ for (const registered of PAGES) {
 			page
 		}) => {
 			await visit(page, registered);
-			// The self-hosted fonts may be wider than the fallback they replace.
-			await page.evaluate(() => document.fonts.ready);
 
-			const scrolls = await page.evaluate(
-				() => document.documentElement.scrollWidth > document.documentElement.clientWidth
-			);
-			expect(scrolls, 'the page scrolls sideways').toBe(false);
-			// Firefox's content process crashed in about one scan in nine of a page that named a section or an aside
-			// through `aria-labelledby`, and in none without it (review of P3.11); the scan would then fail at random.
-			const labelledLandmarks = await page
-				.locator('section[aria-labelledby], aside[aria-labelledby]')
-				.count();
-			expect(labelledLandmarks, 'a section or aside named through aria-labelledby').toBe(0);
-			const { violations } = await new AxeBuilder({ page }).analyze();
-			const reported = violations
-				.filter(
-					({ id, impact }) =>
-						id === 'color-contrast' || impact === 'serious' || impact === 'critical'
-				)
-				.map(
-					({ id, impact, nodes }) =>
-						`${impact} ${id}: ${nodes.map((node) => node.target).join(', ')}`
-				);
-			expect(reported).toEqual([]);
+			await expectFitsAndScansClean(page);
 		});
 	});
 }

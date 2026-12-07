@@ -12,12 +12,14 @@
 	import { calendarDay, calendarDayShort } from '#lib/ui/calendar-date.ts';
 	import { ceremonyTitle } from '#lib/ui/ceremony.ts';
 	import DarkBanner from '#lib/ui/DarkBanner.svelte';
+	import HowItWorks from './HowItWorks.svelte';
 	import { lockDay, lockTime } from '#lib/ui/instant.ts';
 
 	/**
 	 * The Upcoming notice (spec rules 4.2.14 and 4.8.3.1–4.8.3.3): the Page head; the Dark banner with the nominations
 	 * date when the season file gives one (spec rule 4.1.11) and the lock time in the viewer's zone always (spec rule
-	 * 6.1.2); then the category names in the season's order, each awaiting nominees. Nothing on it can be picked.
+	 * 6.1.2); then the category names in the season's order, each awaiting nominees, beside "How it works" (P6.4's
+	 * choices). Nothing on it can be picked.
 	 */
 	let { season }: { season: UpcomingSeason } = $props();
 
@@ -45,21 +47,24 @@
 
 	<DarkBanner eyebrow="Mark your calendar" sentence={banner.sentence} figure={banner.figure} />
 
-	<div class="flex flex-col gap-4">
-		<p class="text-xs font-medium tracking-[0.1em] text-muted uppercase">
-			{season.categories.length} categories
-		</p>
-		<!-- `role`: Tailwind's reset takes the markers off, and Safari then drops the list's role. -->
-		<ol role="list" class="gap-10 lg:columns-2">
-			{#each season.categories as category, index (category.key)}
-				<li class="flex break-inside-avoid items-center gap-4 border-b border-line py-3">
-					<span aria-hidden="true" class="w-6 text-xs text-muted">
-						{String(index + 1).padStart(2, '0')}
-					</span>
-					<span class="flex-1 font-medium">{category.name}</span>
-					<span class="text-sm text-muted">Awaiting nominees</span>
-				</li>
-			{/each}
-		</ol>
+	<div class="grid gap-10 lg:grid-cols-[1fr_20rem]">
+		<div class="flex flex-col gap-4">
+			<p id="category-count" class="text-xs font-medium tracking-[0.1em] text-muted uppercase">
+				{season.categories.length} categories
+			</p>
+			<!-- `role`: Tailwind's reset takes the markers off, and Safari then drops the list's role. -->
+			<ol role="list" aria-labelledby="category-count" class="gap-10 xl:columns-2">
+				{#each season.categories as category, index (category.key)}
+					<li class="flex break-inside-avoid items-center gap-4 border-b border-line py-3">
+						<span aria-hidden="true" class="w-6 text-xs text-muted">
+							{String(index + 1).padStart(2, '0')}
+						</span>
+						<span class="flex-1 font-medium">{category.name}</span>
+						<span class="text-sm text-muted">Awaiting nominees</span>
+					</li>
+				{/each}
+			</ol>
+		</div>
+		<HowItWorks />
 	</div>
 </main>

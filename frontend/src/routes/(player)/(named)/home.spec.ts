@@ -1,11 +1,20 @@
-import { isHttpError } from '@sveltejs/kit';
-import { expect, it, vi } from 'vitest';
+import { isHttpError, isRedirect } from '@sveltejs/kit';
+import { beforeEach, expect, it, vi } from 'vitest';
+import type { BallotOutcome } from '#lib/api/ballot.ts';
 import type { Season } from '#lib/api/season.ts';
 import { load } from './+page.ts';
 
-// Home's own request, the API status, stands in here: this project runs without a browser, where the client's
-// relative paths do not resolve.
+// Home's own requests, the ballot and the API status, stand in here: this project runs without a browser, where the
+// client's relative paths do not resolve.
+const ballotRead = vi.hoisted(() => ({ outcome: undefined as unknown }));
+vi.mock('#lib/api/ballot.ts', () => ({ readMyBallot: async () => ballotRead.outcome }));
 vi.mock('#lib/api/health.ts', () => ({ readLiveness: async () => ({ status: 'ok' }) }));
+
+const ballot = { ceremony: 99, picks: [] };
+
+beforeEach(() => {
+	ballotRead.outcome = { kind: 'ballot', ballot } satisfies BallotOutcome;
+});
 
 type LoadEvent = Parameters<typeof load>[0];
 
@@ -21,7 +30,9 @@ const the99th = (phase: Season['phase']): Season => ({
 /** What home's load gives under the root layout's `season` and `seasonFailed`: its data, or what it threw. */
 async function loadHome(season: Season | null, seasonFailed: boolean): Promise<unknown> {
 	const event = {
-		parent: async () => (seasonFailed ? { season: null, seasonFailed } : { season, seasonFailed })
+		parent: async () => (seasonFailed ? { season: null, seasonFailed } : { season, seasonFailed }),
+		url: new URL('https://gold-ballot.test/'),
+		fetch
 	} as unknown as LoadEvent;
 	try {
 		return await load(event);
@@ -43,9 +54,34 @@ it('rule 4.2.14: an Upcoming season is the notice’s', async () => {
 	});
 });
 
+it('rule 4.2.10: an Open season is "Your ballot", with the caller’s picks (P6.4’s choices)', async () => {
+	expect(await loadHome(the99th('open'), false)).toEqual({
+		kind: 'ballot',
+		season: the99th('open'),
+		ballot
+	});
+});
+
+it('rule 6.4.4: while Open, a session that ended leads to sign-in, which ends at home', async () => {
+	ballotRead.outcome = { kind: 'signed-out', ended: true } satisfies BallotOutcome;
+
+	const thrown = await loadHome(the99th('open'), false);
+
+	expect(isRedirect(thrown) && thrown.location).toBe('/sign-in?session=ended');
+});
+
+it('an Open season whose ballot answers "no season" is a server failure', async () => {
+	ballotRead.outcome = { kind: 'no-season' } satisfies BallotOutcome;
+
+	const thrown = await loadHome(the99th('open'), false);
+
+	expect(isHttpError(thrown) && thrown.status).toBe(500);
+});
+
 it.each([
 	['no season', null],
-	['an open season', the99th('open')]
-])('with %s, home shows the API status until "Your ballot" arrives', async (_, season) => {
+	['a locked season', the99th('locked')],
+	['a complete season', the99th('complete')]
+])('with %s, home shows the API status until P6.5 brings the sealed view', async (_, season) => {
 	expect(await loadHome(season, false)).toEqual({ kind: 'status', liveness: { status: 'ok' } });
 });

@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect, type Page } from '@playwright/test';
 import type { RegisteredPage } from './pages.ts';
 
@@ -123,4 +124,33 @@ export async function visit(page: Page, registered: RegisteredPage) {
 	}
 	await page.goto(registered.path);
 	await expect(page.getByRole('heading', { level: 1, name: registered.heading })).toBeVisible();
+}
+
+/**
+ * The shared page checks (rules 6.2.1 and 4.7.5): the page fits the width, and the accessibility scan finds no
+ * serious or critical issue and no contrast failure, on the page as it shows now.
+ */
+export async function expectFitsAndScansClean(page: Page) {
+	// The self-hosted fonts may be wider than the fallback they replace.
+	await page.evaluate(() => document.fonts.ready);
+
+	const scrolls = await page.evaluate(
+		() => document.documentElement.scrollWidth > document.documentElement.clientWidth
+	);
+	expect(scrolls, 'the page scrolls sideways').toBe(false);
+	// Firefox's content process crashed in about one scan in nine of a page that named a section or an aside
+	// through `aria-labelledby`, and in none without it (review of P3.11); the scan would then fail at random.
+	const labelledLandmarks = await page
+		.locator('section[aria-labelledby], aside[aria-labelledby]')
+		.count();
+	expect(labelledLandmarks, 'a section or aside named through aria-labelledby').toBe(0);
+	const { violations } = await new AxeBuilder({ page }).analyze();
+	const reported = violations
+		.filter(
+			({ id, impact }) => id === 'color-contrast' || impact === 'serious' || impact === 'critical'
+		)
+		.map(
+			({ id, impact, nodes }) => `${impact} ${id}: ${nodes.map((node) => node.target).join(', ')}`
+		);
+	expect(reported).toEqual([]);
 }

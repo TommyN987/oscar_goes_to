@@ -22,6 +22,7 @@ export const PAGES: RegisteredPage[] = [
 	{ path: '/privacy', visitor: 'signed-out', heading: 'What we keep, and who sees it.' },
 	{ path: '/name', visitor: 'nameless', heading: 'What should we call you?' },
 	{ path: '/', visitor: 'named', heading: 'The nominees aren’t in yet.', phase: 'upcoming' },
+	{ path: '/', visitor: 'named', heading: 'Your night. Your predictions.' },
 	{ path: '/picks/best-picture', visitor: 'named', heading: 'Best Picture' },
 	{ path: '/settings', visitor: 'named', heading: 'Settings' },
 	{ path: '/admin/players', visitor: 'admin', heading: 'Who’s in the room.' }

@@ -5,6 +5,7 @@
 	import { untrack } from 'svelte';
 	import { setPick } from '#lib/api/ballot.ts';
 	import { signInPageFor } from '#lib/session/sign-in.ts';
+	import { ServerClock } from '#lib/ui/server-clock.svelte.ts';
 	import { BallotEditor } from './ballot-editor.svelte.ts';
 	import { setBallotEditing } from './ballot-editing.ts';
 	import CategoryList from './CategoryList.svelte';
@@ -22,16 +23,10 @@
 			})
 	);
 
-	// The server's clock runs on from its reading at the layout's start by the browser's elapsed time,
-	// so a viewer's wrong clock does not move the countdown (spec rule 4.2.8).
-	const clockOffset = untrack(() => Date.parse(data.season.server_time)) - Date.now();
-	let serverNow = $state(Date.now() + clockOffset);
-	$effect(() => {
-		const ticking = setInterval(() => (serverNow = Date.now() + clockOffset), 1000);
-		return () => clearInterval(ticking);
-	});
+	// The server's clock, held by the layout, so a move between categories keeps its countdown running.
+	const clock = new ServerClock(() => data.season.server_time);
 
-	setBallotEditing({ editor, serverNow: () => serverNow });
+	setBallotEditing({ editor, serverNow: () => clock.now });
 
 	// The editor ends with the ballot's pages, so a player who leaves them waits for its saves (spec rule 6.4.2).
 	// Only the player's own moves wait: the app's, such as the way to sign-in after a session ends, go at once.
