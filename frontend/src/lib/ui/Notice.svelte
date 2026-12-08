@@ -7,11 +7,16 @@
 </script>
 
 <script lang="ts">
-	/** The spec's Notice pattern: an outlined message with an icon, which only decorates. */
-	let { notice }: { notice: NoticeContent } = $props();
+	/**
+	 * The spec's Notice pattern: an outlined message with an icon, which only decorates.
+	 * A page may move the focus to a notice, by its `id`, to make sure a screen reader hears it; it is never a Tab stop.
+	 */
+	let { notice, id }: { notice: NoticeContent; id?: string } = $props();
 </script>
 
 <div
+	{id}
+	tabindex="-1"
 	role={notice.tone === 'error' ? 'alert' : 'status'}
 	class={[
 		'alert items-start alert-outline',

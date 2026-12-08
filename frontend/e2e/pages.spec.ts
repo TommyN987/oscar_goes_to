@@ -1,11 +1,13 @@
 import { PAGES } from './pages.ts';
-import { expect, expectFitsAndScansClean, test, UPCOMING, visit } from './support.ts';
+import { expect, expectFitsAndScansClean, LOCKED, test, UPCOMING, visit } from './support.ts';
 
 for (const registered of PAGES) {
 	// A path registered in two phases, as home is, gets a title for each.
 	const title =
 		registered.phase === undefined ? registered.path : `${registered.path} (${registered.phase})`;
-	test.describe(title, registered.phase === 'upcoming' ? UPCOMING : {}, () => {
+	const phase =
+		registered.phase === undefined ? {} : { upcoming: UPCOMING, locked: LOCKED }[registered.phase];
+	test.describe(title, phase, () => {
 		if (registered.visitor !== 'signed-out') {
 			test('rule 4.5.1: a signed-out visit ends on sign-in', async ({ page }) => {
 				await page.goto(registered.path);

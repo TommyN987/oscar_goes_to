@@ -8,6 +8,8 @@ mod cookies;
 mod ended_session;
 mod error;
 #[cfg(feature = "fake-identity")]
+mod fake_clock;
+#[cfg(feature = "fake-identity")]
 mod fake_identity;
 mod health;
 mod instant;
@@ -132,6 +134,12 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
 /// A request with an oversize body is refused (spec rule 6.5.2), every request is recorded through
 /// `telemetry`, and every response carries the security headers (spec rule 6.5.1).
 pub fn router(spa: Option<Spa>, state: ApiState, telemetry: Telemetry) -> Router {
+    // A build with fake identity answers each request at its `fake_now`, if it carries one (plan decision D8).
+    #[cfg(feature = "fake-identity")]
+    let state = ApiState {
+        clock: Arc::new(fake_clock::FakeNowClock::over(state.clock)),
+        ..state
+    };
     let (api, _) = api().split_for_parts();
     let api = api
         .method_not_allowed_fallback(error::unsupported_method)
@@ -145,8 +153,10 @@ pub fn router(spa: Option<Spa>, state: ApiState, telemetry: Telemetry) -> Router
             rate_limit::RateLimits::new(),
             rate_limit::limit_sign_ins_and_writes,
         ))
-        .with_state(state)
-        .layer(SetResponseHeaderLayer::overriding(CACHE_CONTROL, NEVER_STORE));
+        .with_state(state);
+    #[cfg(feature = "fake-identity")]
+    let api = api.layer(middleware::from_fn(fake_clock::handle_at_fake_now));
+    let api = api.layer(SetResponseHeaderLayer::overriding(CACHE_CONTROL, NEVER_STORE));
     let routes = match spa {
         Some(spa) => api.merge(spa.into_router()),
         None => api,

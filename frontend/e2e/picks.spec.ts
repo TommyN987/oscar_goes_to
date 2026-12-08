@@ -1,5 +1,13 @@
 import type { Locator, Page } from '@playwright/test';
-import { chooseName, expect, LOCKED, newAccount, signIn, test } from './support.ts';
+import {
+	chooseName,
+	expect,
+	expectFitsAndScansClean,
+	LOCKED,
+	newAccount,
+	signIn,
+	test
+} from './support.ts';
 
 /**
  * "Make your picks" while the run's 99th is Open: the 98th fixture's nominees, locking 30 days on (`scripts/e2e.sh`).
@@ -197,11 +205,49 @@ test('rule 6.3.2: a keyboard-only journey completes a ballot', async ({ page }) 
 });
 
 test(
-	'a locked season sends the ballot’s pages home, until P6.5 brings the sealed view',
+	'rule 4.2.15: a locked season sends the ballot’s pages to the sealed "Your ballot", which has no toggle',
 	LOCKED,
 	async ({ page }) => {
 		await openBallot(page);
 
 		await expect(page).toHaveURL((url) => url.pathname === '/');
+		await expect(
+			page.getByRole('heading', { level: 1, name: 'The ballot is sealed.' })
+		).toBeVisible();
+		await expect(page.locator('[aria-pressed]')).toHaveCount(0);
 	}
 );
+
+test('rules 6.4.3 and 4.2.17: a pick pressed after the lock turns the ballot read-only, with a message', async ({
+	page
+}) => {
+	await openBallot(page);
+	await toggle(page, 'Will win: Sinners').click();
+	await saved(page);
+	await page.goto('/picks/directing');
+	// The page's own reads come after the load event; they must read the season Open, before the clock moves.
+	await expect(page.getByRole('heading', { level: 1, name: 'Directing' })).toBeVisible();
+
+	// The run's 99th locks 30 days on; this browser's requests now arrive a minute after it (plan decision D8).
+	// The cookie is the whole origin's: one set for the page's own URL would be kept for /picks/ alone.
+	const season = await (await page.request.get('/api/season')).json();
+	const afterTheLock = new Date(Date.parse(season.lock_at) + 60_000).toISOString();
+	await page
+		.context()
+		.addCookies([{ name: 'fake_now', value: afterTheLock, url: new URL('/', page.url()).href }]);
+	await toggle(page, 'Will win: Ryan Coogler').click();
+
+	await expect(page).toHaveURL((url) => url.pathname === '/');
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'The ballot is sealed.' })
+	).toBeVisible();
+	const message = page.getByText(/Your last change came after the lock, so it wasn’t saved\.$/);
+	await expect(message).toBeVisible();
+	// A screen reader hears it: the page moves the focus to it (review of P6.5).
+	await expect(page.getByRole('status').filter({ has: message })).toBeFocused();
+	await expect(page.getByRole('tab', { name: 'Saved picks (1)' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Make your picks' })).toHaveCount(0);
+	await expect(page.locator('[aria-pressed]')).toHaveCount(0);
+	// The registry's visit sees only a sealed ballot without picks; its rows and the notice are checked here.
+	await expectFitsAndScansClean(page);
+});

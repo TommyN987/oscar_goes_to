@@ -118,6 +118,8 @@ paths:
 - The ID token is checked in `crates/adapters/src/google/id_token.rs` on `ring`, with no OIDC crate (D26).
   A new check gets a callback test in `tests/integration/google_sign_in.rs` that a token failing only that check is refused.
 - The fake identity adapter sits behind the compile-time feature `fake-identity`, which the release image is built without; CI probes the built image.
+  The same feature brings the end-to-end clock (plan decision D8, `http/fake_clock.rs`): a request's `fake_now` cookie,
+  an RFC 3339 instant, is its time. `just dev` and the test image have both.
   `just check-rust` lints and tests with every feature. A test that signs in through the fake route is gated on the feature: its whole module with `#[cfg(feature = "fake-identity")]` on the `mod` line,
   or the one test and its helpers with `#[cfg(feature = "fake-identity")]`. `just check-rust` also lints without the feature, which finds a helper left ungated.
 - A use-case test passes its own fake clock; it never sleeps and never reads the machine's time.

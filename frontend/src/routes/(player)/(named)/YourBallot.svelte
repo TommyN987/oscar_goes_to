@@ -5,16 +5,18 @@
 	import { ceremonyTitle } from '#lib/ui/ceremony.ts';
 	import { countdownToLock } from '#lib/ui/countdown.ts';
 	import DarkBanner from '#lib/ui/DarkBanner.svelte';
+	import BallotTabs from './BallotTabs.svelte';
 	import HowItWorks from './HowItWorks.svelte';
+	import PicksNumeral from './PicksNumeral.svelte';
 	import { lockTime } from '#lib/ui/instant.ts';
-	import { ballotSummary, splitByWillWin, type BallotRow } from './your-ballot.ts';
+	import { splitByWillWin, type BallotRow } from './your-ballot.ts';
 
 	/**
 	 * "Your ballot" while the season is Open: the Page head with the Numeral block, will-win picks out of the
 	 * categories and the summary (spec rule 4.2.11); the lock notice, counting down from the server's clock
 	 * (spec rule 4.2.8); then the two tabs, split by will-win pick, each row with its
 	 * category, will-win, should-win or a dash, and Edit (spec rule 4.2.10).
-	 * The tabs follow the WAI-ARIA tabs pattern, "Your picks" open first (P6.4's choices). Beside them the Guidance
+	 * The tabs are `BallotTabs`, "Your picks" open first (P6.4's choices). Beside them the Guidance
 	 * panel leads to the first unpicked category while one remains (spec rule 4.2.12).
 	 * A ballot without any pick, of either kind, is the invitation beside "How it works" instead (spec rule 4.2.13).
 	 */
@@ -36,36 +38,15 @@
 	// "Finish my ballot" opens the first category in the season's order without a will-win pick (spec rule 4.2.12).
 	const firstUnpicked = $derived(tabs.unpicked.at(0));
 
-	type Tab = 'yourPicks' | 'unpicked';
-	const TABS: readonly Tab[] = ['yourPicks', 'unpicked'];
-	const TAB_NAMES: Record<Tab, string> = { yourPicks: 'Your picks', unpicked: 'Unpicked' };
-	// What a tab without rows reads (rule 6.4.5; review of P6.4).
-	const EMPTY_TABS: Record<Tab, string> = {
-		yourPicks: 'No predictions yet. A category joins this tab once you pick who will win.',
-		unpicked: 'Every category has a prediction.'
-	};
-	let open = $state<Tab>('yourPicks');
-
-	const uid = $props.id();
-	const tabId = (tab: Tab) => `${uid}-tab-${tab}`;
-	const panelId = (tab: Tab) => `${uid}-panel-${tab}`;
-
-	/** Arrow keys, Home and End move between the tabs and open the one they reach, as the pattern asks. */
-	function moveBetweenTabs(event: KeyboardEvent) {
-		const at = TABS.indexOf(open);
-		const to = {
-			ArrowRight: (at + 1) % TABS.length,
-			ArrowLeft: (at - 1 + TABS.length) % TABS.length,
-			Home: 0,
-			End: TABS.length - 1
-		}[event.key];
-		if (to === undefined) {
-			return;
-		}
-		event.preventDefault();
-		open = TABS[to];
-		document.getElementById(tabId(open))?.focus();
-	}
+	// What a tab without rows reads: rule 6.4.5, and the review of P6.4.
+	const tabList = $derived([
+		{
+			name: 'Your picks',
+			rows: tabs.yourPicks,
+			empty: 'No predictions yet. A category joins this tab once you pick who will win.'
+		},
+		{ name: 'Unpicked', rows: tabs.unpicked, empty: 'Every category has a prediction.' }
+	]);
 
 	// The rows' columns at tablet width and up; on a phone each row stacks its cells, each with its column's label.
 	const COLUMNS = 'sm:grid sm:grid-cols-[1.1fr_1.6fr_1.2fr_4rem] sm:items-center sm:gap-4';
@@ -131,24 +112,7 @@
 					: 'Head or heart? Here’s where you landed. Every pick is saved automatically.'}
 			</p>
 		</div>
-		<div class="flex flex-col gap-2 lg:w-64">
-			<p class="flex items-baseline gap-2">
-				<span class="font-display text-5xl">{String(tabs.yourPicks.length).padStart(2, '0')}</span>
-				<span class="text-lg text-muted">/ {total} categories</span>
-			</p>
-			{#if noPick}
-				<hr class="border-line" />
-			{:else}
-				<!-- The figure above says what the bar shows. -->
-				<progress
-					aria-hidden="true"
-					class="progress h-1 progress-primary"
-					value={tabs.yourPicks.length}
-					max={total}
-				></progress>
-			{/if}
-			<p class="text-sm text-muted">{ballotSummary(tabs)}</p>
-		</div>
+		<PicksNumeral {tabs} {noPick} />
 	</div>
 
 	<DarkBanner
@@ -179,40 +143,7 @@
 			</div>
 			<HowItWorks />
 		{:else}
-			<div class="flex min-w-0 flex-col gap-6">
-				<div role="tablist" aria-label="Your ballot" class="tabs-border tabs">
-					{#each TABS as tab (tab)}
-						<button
-							type="button"
-							role="tab"
-							id={tabId(tab)}
-							class={['tab', open === tab ? 'tab-active' : 'text-muted']}
-							aria-selected={open === tab}
-							aria-controls={panelId(tab)}
-							tabindex={open === tab ? 0 : -1}
-							onclick={() => (open = tab)}
-							onkeydown={moveBetweenTabs}
-						>
-							{TAB_NAMES[tab]} ({tabs[tab].length})
-						</button>
-					{/each}
-				</div>
-				{#each TABS as tab (tab)}
-					<div
-						role="tabpanel"
-						id={panelId(tab)}
-						aria-labelledby={tabId(tab)}
-						tabindex="0"
-						hidden={open !== tab}
-					>
-						{#if tabs[tab].length === 0}
-							<p class="py-4 text-muted">{EMPTY_TABS[tab]}</p>
-						{:else}
-							{@render rows(tabs[tab])}
-						{/if}
-					</div>
-				{/each}
-			</div>
+			<BallotTabs tabs={tabList} table={rows} />
 			<aside class="flex flex-col gap-5 bg-base-300 px-6 py-8">
 				<p class="text-xs font-medium tracking-[0.1em] text-accent uppercase">
 					Before the big night

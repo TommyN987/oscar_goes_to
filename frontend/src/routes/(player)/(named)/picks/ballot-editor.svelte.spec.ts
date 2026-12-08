@@ -13,7 +13,11 @@ const ballot: Ballot = {
 };
 
 it('shows the loaded picks, with every change saved', () => {
-	const editor = new BallotEditor(ballot, { save: unanswered, onSignedOut: () => {} });
+	const editor = new BallotEditor(ballot, {
+		save: unanswered,
+		onSignedOut: () => {},
+		onLocked: () => {}
+	});
 
 	expect(editor.pickOf('directing', 'will_win')).toBe('ryan-coogler');
 	expect(editor.pickOf('directing', 'should_win')).toBeNull();
@@ -23,7 +27,11 @@ it('shows the loaded picks, with every change saved', () => {
 
 it('tells a page each change of status and pick as it happens', async () => {
 	const server = heldServer();
-	const editor = new BallotEditor(ballot, { save: server.save, onSignedOut: () => {} });
+	const editor = new BallotEditor(ballot, {
+		save: server.save,
+		onSignedOut: () => {},
+		onLocked: () => {}
+	});
 	const seen: string[] = [];
 	const stop = $effect.root(() => {
 		$effect(() => {
@@ -43,7 +51,11 @@ it('tells a page each change of status and pick as it happens', async () => {
 
 it('shows a choice at once, saving until the server accepts it', async () => {
 	const server = heldServer();
-	const editor = new BallotEditor(ballot, { save: server.save, onSignedOut: () => {} });
+	const editor = new BallotEditor(ballot, {
+		save: server.save,
+		onSignedOut: () => {},
+		onLocked: () => {}
+	});
 
 	editor.choose('directing', 'will_win', 'chloe-zhao');
 
@@ -61,7 +73,11 @@ it('shows a choice at once, saving until the server accepts it', async () => {
 
 it('rule 1.2.8 and rule 4.2.6: one write at a time per pick, and page and server end on the last press, with a server that answers newest first', async () => {
 	const server = heldServer();
-	const editor = new BallotEditor(ballot, { save: server.save, onSignedOut: () => {} });
+	const editor = new BallotEditor(ballot, {
+		save: server.save,
+		onSignedOut: () => {},
+		onLocked: () => {}
+	});
 
 	editor.choose('directing', 'will_win', 'chloe-zhao');
 	editor.choose('directing', 'will_win', 'paul-thomas-anderson');
@@ -80,7 +96,11 @@ it('rule 1.2.8 and rule 4.2.6: one write at a time per pick, and page and server
 
 it('saves different picks side by side, in a category the ballot had no pick in too', async () => {
 	const server = heldServer();
-	const editor = new BallotEditor(ballot, { save: server.save, onSignedOut: () => {} });
+	const editor = new BallotEditor(ballot, {
+		save: server.save,
+		onSignedOut: () => {},
+		onLocked: () => {}
+	});
 
 	editor.choose('directing', 'will_win', 'chloe-zhao');
 	editor.choose('directing', 'should_win', 'chloe-zhao');
@@ -106,7 +126,6 @@ it('saves different picks side by side, in a category the ballot had no pick in 
 
 const failures: [string, PickOutcome | Error][] = [
 	['a refusal', { kind: 'failed', message: 'That nominee is not in this category.' }],
-	['a lock refusal, until P6.5 seals the page', { kind: 'locked', message: 'Picks are locked.' }],
 	['a request that never reached the server', new TypeError('Failed to fetch')]
 ];
 
@@ -114,7 +133,11 @@ it.each(failures)(
 	'rules 4.2.5 and 6.4.2: after %s, the pick reverts to the saved one, the press queued meanwhile is dropped, and the status reads failed',
 	async (_, failure) => {
 		const server = heldServer();
-		const editor = new BallotEditor(ballot, { save: server.save, onSignedOut: () => {} });
+		const editor = new BallotEditor(ballot, {
+			save: server.save,
+			onSignedOut: () => {},
+			onLocked: () => {}
+		});
 
 		editor.choose('directing', 'will_win', 'chloe-zhao');
 		editor.choose('directing', 'will_win', 'greta-gerwig');
@@ -132,7 +155,11 @@ it.each(failures)(
 
 it('rule 6.4.2: a failing save shows the failure, and the pick reverts', async () => {
 	const server = heldServer();
-	const editor = new BallotEditor(ballot, { save: server.save, onSignedOut: () => {} });
+	const editor = new BallotEditor(ballot, {
+		save: server.save,
+		onSignedOut: () => {},
+		onLocked: () => {}
+	});
 
 	editor.choose('directing', 'will_win', 'chloe-zhao');
 	await server.answer(server.held[0], { kind: 'failed', message: 'Something went wrong.' });
@@ -144,7 +171,11 @@ it('rule 6.4.2: a failing save shows the failure, and the pick reverts', async (
 
 it('reads failed while another pick is still saving', async () => {
 	const server = heldServer();
-	const editor = new BallotEditor(ballot, { save: server.save, onSignedOut: () => {} });
+	const editor = new BallotEditor(ballot, {
+		save: server.save,
+		onSignedOut: () => {},
+		onLocked: () => {}
+	});
 
 	editor.choose('directing', 'will_win', 'chloe-zhao');
 	editor.choose('editing', 'will_win', 'sinners');
@@ -156,7 +187,11 @@ it('reads failed while another pick is still saving', async () => {
 
 it('rule 4.2.5: a retry resends the latest press of every failed pick, a clear included', async () => {
 	const server = heldServer();
-	const editor = new BallotEditor(ballot, { save: server.save, onSignedOut: () => {} });
+	const editor = new BallotEditor(ballot, {
+		save: server.save,
+		onSignedOut: () => {},
+		onLocked: () => {}
+	});
 	const refusal: PickOutcome = { kind: 'failed', message: 'Something went wrong.' };
 
 	editor.choose('directing', 'will_win', 'chloe-zhao');
@@ -178,7 +213,11 @@ it('rule 4.2.5: a retry resends the latest press of every failed pick, a clear i
 
 it('lets a new press of a failed pick replace its failure', async () => {
 	const server = heldServer();
-	const editor = new BallotEditor(ballot, { save: server.save, onSignedOut: () => {} });
+	const editor = new BallotEditor(ballot, {
+		save: server.save,
+		onSignedOut: () => {},
+		onLocked: () => {}
+	});
 
 	editor.choose('directing', 'will_win', 'chloe-zhao');
 	await server.answer(server.held[0], { kind: 'failed', message: 'Something went wrong.' });
@@ -195,7 +234,8 @@ it('reverts a pick the server refused for want of a session, and hands the page 
 	const signedOut: boolean[] = [];
 	const editor = new BallotEditor(ballot, {
 		save: server.save,
-		onSignedOut: (ended) => signedOut.push(ended)
+		onSignedOut: (ended) => signedOut.push(ended),
+		onLocked: () => {}
 	});
 
 	editor.choose('directing', 'will_win', 'chloe-zhao');
@@ -208,7 +248,11 @@ it('reverts a pick the server refused for want of a session, and hands the page 
 
 it('settles once no write is in flight, with the status then', async () => {
 	const server = heldServer();
-	const editor = new BallotEditor(ballot, { save: server.save, onSignedOut: () => {} });
+	const editor = new BallotEditor(ballot, {
+		save: server.save,
+		onSignedOut: () => {},
+		onLocked: () => {}
+	});
 
 	expect(await editor.settled()).toBe('saved');
 	editor.choose('directing', 'will_win', 'chloe-zhao');
@@ -276,3 +320,23 @@ function settled(): Promise<void> {
 function unanswered(): Promise<never> {
 	return new Promise(() => {});
 }
+
+it('rules 4.2.17 and 6.4.3: a lock refusal reverts the pick as a failure, and goes to the page once, however many writes are refused (review of P6.5)', async () => {
+	const server = heldServer();
+	let lockRefusals = 0;
+	const editor = new BallotEditor(ballot, {
+		save: server.save,
+		onSignedOut: () => {},
+		onLocked: () => lockRefusals++
+	});
+
+	editor.choose('directing', 'will_win', 'chloe-zhao');
+	editor.choose('editing', 'will_win', 'hamnet');
+	await server.answer(server.held[0], { kind: 'locked', message: 'Picks are locked.' });
+	await server.answer(server.held[0], { kind: 'locked', message: 'Picks are locked.' });
+
+	expect(editor.pickOf('directing', 'will_win')).toBe('ryan-coogler');
+	expect(editor.pickOf('editing', 'will_win')).toBeNull();
+	expect(editor.status).toBe('failed');
+	expect(lockRefusals).toBe(1);
+});

@@ -126,7 +126,7 @@ pub fn presented_sign_in(headers: &HeaderMap) -> Option<PendingSignIn> {
 /// The values of every cookie named `name` that the request carries.
 ///
 /// The header is read as bytes, because another cookie of this host may hold bytes that are not ASCII.
-fn cookie_values<'a>(headers: &'a HeaderMap, name: &'a str) -> impl Iterator<Item = &'a [u8]> {
+pub(super) fn cookie_values<'a>(headers: &'a HeaderMap, name: &'a str) -> impl Iterator<Item = &'a [u8]> {
     headers
         .get_all(COOKIE)
         .iter()

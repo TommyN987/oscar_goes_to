@@ -66,7 +66,8 @@ paths:
   through `expectFitsAndScansClean` in `e2e/support.ts`.
 - The suite meets the 99th in three phases, Upcoming, Open, then Locked, each imported by `scripts/e2e.sh`.
   A test that needs Upcoming or Locked carries `UPCOMING` or `LOCKED` from `e2e/support.ts`; an untagged test runs while Open.
-  A registry entry whose page shows Upcoming's own content says `phase: 'upcoming'`.
+  A registry entry whose page shows Upcoming's or Locked's own content says `phase: 'upcoming'` or `phase: 'locked'`.
+  A journey moves its own browser's server clock with a `fake_now` cookie on the origin's root (plan decision D8), as the lock crossing in `e2e/picks.spec.ts` does.
 - Every page defines its loading, empty and error states, each with a component test (spec rule 6.4.5).
 - A `<section>` or `<aside>` takes no `aria-labelledby`: under the accessibility scan, Firefox's content process crashed
   on such a page about one time in nine (review of P3.11). The shared page check refuses one; a `<dialog>` keeps its name.

@@ -7,14 +7,14 @@
 export type Visitor = 'signed-out' | 'nameless' | 'named' | 'admin';
 
 /**
- * `upcoming` checks a page while the season is Upcoming, as one whose heading is that phase's own;
+ * `upcoming` and `locked` check a page while the season is in that phase, as one whose heading is that phase's own;
  * any other page is checked while Open.
  */
 export type RegisteredPage = {
 	path: string;
 	visitor: Visitor;
 	heading: string;
-	phase?: 'upcoming';
+	phase?: 'upcoming' | 'locked';
 };
 
 export const PAGES: RegisteredPage[] = [
@@ -23,6 +23,7 @@ export const PAGES: RegisteredPage[] = [
 	{ path: '/name', visitor: 'nameless', heading: 'What should we call you?' },
 	{ path: '/', visitor: 'named', heading: 'The nominees aren’t in yet.', phase: 'upcoming' },
 	{ path: '/', visitor: 'named', heading: 'Your night. Your predictions.' },
+	{ path: '/', visitor: 'named', heading: 'The ballot is sealed.', phase: 'locked' },
 	{ path: '/picks/best-picture', visitor: 'named', heading: 'Best Picture' },
 	{ path: '/settings', visitor: 'named', heading: 'Settings' },
 	{ path: '/admin/players', visitor: 'admin', heading: 'Who’s in the room.' }

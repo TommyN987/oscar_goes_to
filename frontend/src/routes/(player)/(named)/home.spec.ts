@@ -79,9 +79,23 @@ it('an Open season whose ballot answers "no season" is a server failure', async 
 });
 
 it.each([
-	['no season', null],
 	['a locked season', the99th('locked')],
-	['a complete season', the99th('complete')]
-])('with %s, home shows the API status until P6.5 brings the sealed view', async (_, season) => {
-	expect(await loadHome(season, false)).toEqual({ kind: 'status', liveness: { status: 'ok' } });
+	['a complete season, until P8.3 brings the results', the99th('complete')]
+])(
+	'rule 4.2.15: with %s, home is the sealed "Your ballot", with the caller’s picks (P6.5’s choices)',
+	async (_, season) => {
+		expect(await loadHome(season, false)).toEqual({ kind: 'sealed', season, ballot });
+	}
+);
+
+it('rule 6.4.4: from the lock, a session that ended leads to sign-in, which ends at home', async () => {
+	ballotRead.outcome = { kind: 'signed-out', ended: true } satisfies BallotOutcome;
+
+	const thrown = await loadHome(the99th('locked'), false);
+
+	expect(isRedirect(thrown) && thrown.location).toBe('/sign-in?session=ended');
+});
+
+it('with no season stored, home shows the API status', async () => {
+	expect(await loadHome(null, false)).toEqual({ kind: 'status', liveness: { status: 'ok' } });
 });

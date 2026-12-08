@@ -18,6 +18,8 @@ mod ballot;
 mod ballot_api;
 mod current_season;
 #[cfg(feature = "fake-identity")]
+mod fake_clock;
+#[cfg(feature = "fake-identity")]
 mod fake_sign_in;
 mod game_schema;
 mod google_sign_in;
