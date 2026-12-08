@@ -28,30 +28,9 @@ The Vite dev server reloads the frontend and proxies `/api` to the backend on po
 `just dev` first starts Postgres and a local Grafana stack in Docker (`just up`); `just down` stops them and discards their data.
 The backend's traces, logs and metrics appear in Grafana at <http://localhost:3000>.
 
-`just import <season file>` shows what importing a season would change in the local database; add `--apply` to write it.
-`crates/adapters/tests/fixtures/98.toml` holds the real 98th with every nominee, for a season to try the app on.
-
-Every page but sign-in needs a signed-in player, and the sign-in page's button needs Google's credentials.
-`just dev` builds the backend with fake identity instead, so you sign in as anyone you make up, without Google.
-In the browser's console on <http://localhost:5173>, run this, then reload:
-
-```js
-await fetch('/api/fake-identity/sign-in', {
-	method: 'POST',
-	headers: { 'Content-Type': 'application/json' },
-	body: JSON.stringify({ subject: 'pat', email: 'pat@example.com', name: 'Pat Player' })
-});
-```
-
-The answer sets the session cookie. From a terminal, `curl` must send the dev origin, which every mutation needs:
-
-```sh
-curl --include --request POST --header 'Content-Type: application/json' --header 'Origin: http://localhost:5173' \
-    --data '{"subject":"pat","email":"pat@example.com","name":"Pat Player"}' \
-    http://localhost:8080/api/fake-identity/sign-in
-```
-
-The release image has no such route, and a build that has it refuses to start on Cloud Run.
+`just dev` builds the backend with fake identity, so you sign in as anyone you make up, without Google.
+[Try the app locally](docs/try-it-locally.md) shows how to sign in, put the season in each of its phases,
+move the clock past the lock, and see every page.
 
 ## Check your work
 
