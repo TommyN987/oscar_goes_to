@@ -58,3 +58,17 @@ it.each([
 ])('rule 4.2.11: %j reads "%s" (P6.4’s choices)', (picks, summary) => {
 	expect(ballotSummary(splitByWillWin(categories, { ceremony: 99, picks }))).toBe(summary);
 });
+
+it('rule 4.2.11 sealed: with no prediction saved by the lock, the summary says so, without "yet" (P6.5’s choices)', () => {
+	const favoriteOnly = {
+		ceremony: 99,
+		picks: [{ category: 'best-picture', will_win: null, should_win: 'sinners' }]
+	};
+
+	expect(ballotSummary(splitByWillWin(categories, favoriteOnly), { sealed: true })).toBe(
+		'No predictions saved · 1 favorite'
+	);
+	expect(ballotSummary(splitByWillWin(categories, eightAndThree), { sealed: true })).toBe(
+		'8 predictions saved · 3 favorites'
+	);
+});

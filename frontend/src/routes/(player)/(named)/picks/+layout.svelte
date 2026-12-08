@@ -19,7 +19,9 @@
 		() =>
 			new BallotEditor(data.ballot, {
 				save: setPick,
-				onSignedOut: (ended) => void goto(resolve(signInPageFor(page.url, ended)))
+				onSignedOut: (ended) => void goto(resolve(signInPageFor(page.url, ended))),
+				// The sealed view, with the season read again, says the last change was not saved (spec rule 4.2.17).
+				onLocked: () => void goto(resolve('/(player)/(named)'), { state: { lockRefused: true } })
 			})
 	);
 

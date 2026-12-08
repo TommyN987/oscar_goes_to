@@ -8,6 +8,9 @@ export type BallotRow = {
 	shouldWin: SeasonNominee | null;
 };
 
+/** One tab of "Your ballot": its name, its rows, and what it reads without any (rule 6.4.5). */
+export type BallotTab = { name: string; rows: readonly BallotRow[]; empty: string };
+
 /** The two tabs of "Your ballot", split by will-win pick, each in the season's order (spec rule 4.2.10). */
 export type BallotTabs = { yourPicks: BallotRow[]; unpicked: BallotRow[] };
 
@@ -43,16 +46,22 @@ function nomineeOf(category: SeasonCategory, key: string | null): SeasonNominee 
 
 /**
  * The summary under the numeral: will-win picks, then favorites, across both tabs (spec rule 4.2.11);
- * "No predictions yet" while no category has a will-win pick (P6.4's choices).
+ * "No predictions yet" while no category has a will-win pick (P6.4's choices), and "No predictions saved" once the
+ * ballot is sealed, when no more can come (P6.5's choices).
  */
-export function ballotSummary(tabs: BallotTabs): string {
+export function ballotSummary(
+	tabs: BallotTabs,
+	{ sealed = false }: { sealed?: boolean } = {}
+): string {
 	const predictions = tabs.yourPicks.length;
 	const favorites = [...tabs.yourPicks, ...tabs.unpicked].filter(
 		(row) => row.shouldWin !== null
 	).length;
 	const saved =
 		predictions === 0
-			? 'No predictions yet'
+			? sealed
+				? 'No predictions saved'
+				: 'No predictions yet'
 			: `${predictions} ${predictions === 1 ? 'prediction' : 'predictions'} saved`;
 	return `${saved} · ${favorites} ${favorites === 1 ? 'favorite' : 'favorites'}`;
 }

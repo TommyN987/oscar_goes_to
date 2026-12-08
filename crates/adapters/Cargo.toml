@@ -8,7 +8,8 @@ publish.workspace = true
 [features]
 # Sign-in without Google, for development and the end-to-end tests. The release image is built without it,
 # and a binary built with it refuses to start on Cloud Run (spec rules 3.4.1 and 3.4.2).
-fake-identity = []
+# It also brings the end-to-end clock (plan decision D8), which reads an RFC 3339 instant from a cookie.
+fake-identity = ["time/parsing"]
 
 [dependencies]
 # The four opentelemetry crates and tracing-opentelemetry are pinned and must be upgraded together,

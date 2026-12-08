@@ -203,6 +203,23 @@ Needs P2.5 and P1.2.
     A nominee carries a credit in acting, directing, the screenplays, score, song (its writers) and international feature (its country);
     elsewhere the names are left out, as rule 4.1.1's notes say for the crafts.
 - P4.2 adds a folder check to `scripts/check-architecture.sh`: `frontend/`, `seasons/` and `docs/` at the root, the folders rule 2.1.1 names.
+- P6.5's choices, with Tommy's approval on 2026-12-07:
+  - D8's clock is a `fake_now` cookie, an RFC 3339 instant, which a build with `fake-identity` reads for each request
+    as that request's time; without it the request reads the system time. Each browser context carries its own,
+    so the parallel suite is undisturbed. The release image is built without the feature, which the probe of the fake
+    sign-in route shows; a direct probe of the clock would need a stored season, which the probe's database lacks
+    (review of P6.5);
+  - a save refused as locked takes the player to the sealed "Your ballot" at `/`, with the season read again,
+    and a Notice there: "Picks locked at {lock time}. Your last change came after the lock, so it wasn't saved."
+    It rides in SvelteKit's page state, so a reload drops it;
+  - the sealed view, in Locked and, until P8.3, Complete: the prototype's sealed head and its "Picks locked" banner
+    reading "READ ONLY"; the tabs "Saved picks" and "No prediction"; each row the category and "Your prediction",
+    with "Should win: X" under it. "Winner" and "Result" arrive with rule 4.2.16 at P8.3;
+  - its numeral keeps "N / 24 categories" and "N predictions saved · M favorites" until results bring points;
+    with no prediction it reads "No predictions saved", not the open view's "No predictions yet" (review of P6.5);
+  - the prototype's side panel, which links the Leaderboard, waits for P9.1;
+  - its empty tabs read "You saved no predictions before picks locked." and "Every category has a prediction.";
+  - the tabs are one component, which both views of "Your ballot" fill with their own rows.
 - P6.4's choices, with Tommy's approval on 2026-12-07:
   - while Open, home is "Your ballot"; Locked and Complete keep the API status until P6.5 brings the sealed view,
     as "Your ballot" has Edit links, which rule 4.2.15 forbids from the lock on;

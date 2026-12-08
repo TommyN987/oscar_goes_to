@@ -35,19 +35,27 @@ type PickSlot = {
  * At most one write per pick is in flight, and a pick with none in flight shows what the server last accepted,
  * so page and server end on the last press however the network orders the answers (spec rules 4.2.6, 1.2.8).
  *
- * `onSignedOut` is called for each write refused for want of a session, so the page may hear it more than once;
- * it must not throw, as it runs inside a save the page does not await.
+ * `onSignedOut` is called for each write refused for want of a session, so the page may hear it more than once.
+ * `onLocked` is called at the first write refused as locked, which the page answers with the sealed view
+ * (spec rule 4.2.17); later refusals still revert, but the page has already moved on (review of P6.5).
+ * Neither may throw, as each runs inside a save the page does not await.
  */
 export class BallotEditor {
 	#slots: Record<string, PickSlot> = $state({});
 	readonly #save: SavePick;
 	readonly #onSignedOut: (ended: boolean) => void;
+	readonly #onLocked: () => void;
+	#lockRefused = false;
 	/** Who waits for the writes in flight to end; told the status then. */
 	#settling: ((status: SaveStatus) => void)[] = [];
 
-	constructor(ballot: Ballot, ports: { save: SavePick; onSignedOut: (ended: boolean) => void }) {
+	constructor(
+		ballot: Ballot,
+		ports: { save: SavePick; onSignedOut: (ended: boolean) => void; onLocked: () => void }
+	) {
 		this.#save = ports.save;
 		this.#onSignedOut = ports.onSignedOut;
+		this.#onLocked = ports.onLocked;
 		for (const picks of ballot.picks) {
 			for (const kind of PICK_KINDS) {
 				this.#slots[slotKey(picks.category, kind)] = savedSlot(picks.category, kind, picks[kind]);
@@ -152,7 +160,8 @@ export class BallotEditor {
 
 	/**
 	 * Whether the server saved the write; a refusal, or a request that never reached it, is a failure.
-	 * A refusal for want of a session also goes to the page, which sends the player to sign in (spec rule 6.4.4).
+	 * A refusal for want of a session also goes to the page, which sends the player to sign in (spec rule 6.4.4);
+	 * so does a refusal as locked, which the page answers with the sealed view (spec rule 4.2.17).
 	 */
 	async #saved(slot: PickSlot, nominee: string | null): Promise<boolean> {
 		let outcome: PickOutcome;
@@ -163,6 +172,9 @@ export class BallotEditor {
 		}
 		if (outcome.kind === 'signed-out') {
 			this.#onSignedOut(outcome.ended);
+		} else if (outcome.kind === 'locked' && !this.#lockRefused) {
+			this.#lockRefused = true;
+			this.#onLocked();
 		}
 		return outcome.kind === 'saved';
 	}

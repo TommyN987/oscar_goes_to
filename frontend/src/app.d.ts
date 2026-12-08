@@ -5,7 +5,10 @@ declare global {
 		// interface Error {}
 		// interface Locals {}
 		// interface PageData {}
-		// interface PageState {}
+		interface PageState {
+			/** The player came to the sealed "Your ballot" because a save was refused as locked (spec rule 6.4.3). */
+			lockRefused?: boolean;
+		}
 		// interface Platform {}
 	}
 }

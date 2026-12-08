@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Starts an image against the Postgres of compose.yaml, which must be running, and checks that it serves
 # the SPA shell with its content security policy, liveness, readiness and a JSON 404,
-# that it has the session operations but no fake sign-in, and that sign-in sends the browser to Google
+# that it has the session operations but no fake sign-in, and so no end-to-end clock (plan decision D8),
+# and that sign-in sends the browser to Google
 # (spec rules 2.3.5, 2.3.6, 2.4.1, 2.4.2, 2.4.5, 2.7.7, 3.4.1, 6.5.1); and that it carries the season files, which its
 # import reads as the production job will, writing nothing (spec rule 4.1.8).
 set -euo pipefail
@@ -67,7 +68,8 @@ expect "no page may frame the app" "$(curl --silent --include "http://localhost:
     "content-security-policy: frame-ancestors 'none'"
 expect "an unknown API path is a JSON 404" "$(curl --silent "http://localhost:$port/api/nope")" '"code":"not_found"'
 # The first probe shows the session routes are in this image, so the 404 of the second one means
-# the fake identity route was compiled out, not that the API is missing.
+# the fake identity route was compiled out, not that the API is missing. The end-to-end clock, which reads a
+# `fake_now` cookie, sits under the same feature (plan decision D8), so it was compiled out with the route.
 expect "who am I asks a request without a session to sign in" \
     "$(curl --silent "http://localhost:$port/api/session")" '"code":"not_signed_in"'
 expect "the release image has no fake sign-in" \
