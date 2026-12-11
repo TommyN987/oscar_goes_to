@@ -43,7 +43,7 @@ jobs:
       IMAGE_REF: europe-west1-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/gold-ballot/gold-ballot-import:${{ github.sha }}
     steps:
       - uses: actions/checkout@v7
-      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: just
       - name: Build the release image and smoke-test it
@@ -71,7 +71,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
-      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: just
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
@@ -96,7 +96,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
-      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: just
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
